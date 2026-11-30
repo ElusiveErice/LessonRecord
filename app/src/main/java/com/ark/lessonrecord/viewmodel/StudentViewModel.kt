@@ -34,9 +34,6 @@ class StudentViewModel(
     }
 
     fun getStudentLessonStat(sid: Long) = repository.getStudentLessonStat(sid)
-    fun getStudentInfo(sid: Long): Flow<Student?> = repository.getStudentInfo(sid)
-    fun getPaymentList(sid: Long): Flow<List<PaymentRecord>> = repository.getPaymentList(sid)
-    fun getLessonList(sid: Long): Flow<List<LessonRecord>> = repository.getLessonList(sid)
 }
 
 // 工厂，方便注入repository
