@@ -2,6 +2,7 @@ package com.ark.lessonrecord.db
 
 import androidx.room.Entity
 import androidx.room.ForeignKey
+import androidx.room.Index
 import androidx.room.PrimaryKey
 
 /**
@@ -29,6 +30,9 @@ import androidx.room.PrimaryKey
             childColumns = ["teacherId"],
             onDelete = ForeignKey.NO_ACTION
         )
+    ], indices = [
+        Index(value = ["teacherId"]),
+        Index(value = ["studentId"])
     ]
 )
 data class LessonRecord(

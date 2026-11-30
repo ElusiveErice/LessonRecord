@@ -81,7 +81,7 @@ dependencies {
     implementation("com.github.PhilJay:MPAndroidChart:v3.1.0")
 
     // 核心图标（Add、Delete 这些基础图标就在这里，推荐）
-    implementation("androidx.compose.material:material-icons-core")
+    implementation("androidx.compose.material:material-icons-core:1.7.0")
 
     // 测试（保留默认，不用管）
     testImplementation("junit:junit:4.13.2")
