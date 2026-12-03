@@ -19,3 +19,9 @@ fun formatTime(timeMs: Long): String {
     val sdf = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault())
     return sdf.format(Date(timeMs))
 }
+
+
+val sdf = SimpleDateFormat("yyyy‑MM‑dd HH:mm", Locale.getDefault())
+fun formatTimeStamp(ts: Long): String {
+    return sdf.format(Date(ts))
+}

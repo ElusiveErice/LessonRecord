@@ -1,0 +1,36 @@
+com.xxx.app
+├── di/                     # Hilt依赖注入模块
+│   ├── DatabaseModule.kt
+│   ├── RepositoryModule.kt
+│   └── NetworkModule.kt
+├── data/                   # 数据层（唯一数据源，Room在这里）
+│   ├── local/              # 本地Room
+│   │   ├── entity/         # Room实体 Entity
+│   │   ├── dao/            # DAO
+│   │   ├── database/       # AppDatabase
+│   │   └── converter/      # 类型转换器、Migration
+│   ├── remote/             # 网络 Retrofit（不需要网络可以删掉）
+│   │   ├── dto/
+│   │   └── api/
+│   ├── mapper/             # 数据映射：Entity/DTO ↔ Domain Model
+│   └── repository/         # Repository实现类（Impl）
+├── domain/                 # 【可选领域层，小项目可以直接删掉】
+│   ├── model/              # 领域模型（纯净Kotlin，无Room注解）
+│   ├── repository/         # Repository接口（抽象）
+│   └── usecase/            # UseCase，封装复用业务
+├── ui/                     # UI层 Compose
+│   ├── navigation/         # NavGraph、路由Route定义
+│   ├── components/         # 全局通用Compose组件（按钮、输入框、加载骨架）
+│   ├── theme/              # Color、Typography、Theme
+│   ├── screens/            # 各个页面
+│   │   ├── home/
+│   │   │   ├── HomeScreen.kt
+│   │   │   ├── HomeUiState.kt
+│   │   │   └── HomeViewModel.kt
+│   │   └── note/           # 你的Room笔记示例页面
+│   │       ├── NoteScreen.kt
+│   │       ├── NoteUiState.kt
+│   │       └── NoteViewModel.kt
+│   └── common/             # UI公共扩展、状态Event
+├── utils/                  # 工具类、扩展函数、常量、Result封装
+└── MainActivity.kt         # 单Activity架构（Compose标准）

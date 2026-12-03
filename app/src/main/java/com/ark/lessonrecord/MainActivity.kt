@@ -5,12 +5,12 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.outlined.Star
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.List
 import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.Star
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -27,17 +27,16 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.ark.lessonrecord.ui.navigation.BottomNavItem
 import com.ark.lessonrecord.ui.navigation.Route
-import com.ark.lessonrecord.ui.pages.LessonRecordListPage
-import com.ark.lessonrecord.ui.pages.ManagePage
-import com.ark.lessonrecord.ui.pages.PaymentRecordListPage
+import com.ark.lessonrecord.ui.screens.lesson.LessonRecordScreen
+import com.ark.lessonrecord.ui.screens.manage.ManageScreen
 import com.ark.lessonrecord.ui.theme.LessonRecordTheme
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
+            val navController = rememberNavController()
             LessonRecordTheme {
-                val navController = rememberNavController()
                 MainScaffold(navController = navController)
             }
         }
@@ -73,7 +72,8 @@ fun MainScaffold(navController: NavHostController) {
                 val navBackStackEntry by navController.currentBackStackEntryAsState()
                 val currentDestination = navBackStackEntry?.destination
                 bottomItems.forEach { item ->
-                    val selected = currentDestination?.hierarchy?.any { it.route == item.route } == true
+                    val selected =
+                        currentDestination?.hierarchy?.any { it.route == item.route } == true
                     NavigationBarItem(
                         selected = selected,
                         onClick = {
@@ -103,13 +103,13 @@ fun MainScaffold(navController: NavHostController) {
             modifier = Modifier.padding(innerPadding)
         ) {
             composable(Route.LessonRecordList.route) {
-                LessonRecordListPage(navController)
+                LessonRecordScreen()
             }
             composable(Route.PaymentRecordList.route) {
-                PaymentRecordListPage(navController)
+//                PaymentRecordScreen(navController)
             }
             composable(Route.Manage.route) {
-                ManagePage(navController)
+                ManageScreen(navController)
             }
         }
     }
