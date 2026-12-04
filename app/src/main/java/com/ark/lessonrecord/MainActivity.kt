@@ -21,13 +21,18 @@ import androidx.compose.ui.Modifier
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
 import com.ark.lessonrecord.ui.navigation.BottomNavItem
 import com.ark.lessonrecord.ui.navigation.Route
-import com.ark.lessonrecord.ui.screens.lesson.LessonRecordScreen
+import com.ark.lessonrecord.ui.navigation.Route.LessonRecordAdd
+import com.ark.lessonrecord.ui.screens.lesson.AddLessonRecordScreen
+import com.ark.lessonrecord.ui.screens.lesson.EditLessonRecordScreen
+import com.ark.lessonrecord.ui.screens.lesson.LessonRecordListScreen
 import com.ark.lessonrecord.ui.screens.manage.ManageScreen
 import com.ark.lessonrecord.ui.theme.LessonRecordTheme
 
@@ -35,16 +40,61 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            val navController = rememberNavController()
+            val rootNavController = rememberNavController()
             LessonRecordTheme {
-                MainScaffold(navController = navController)
+                // 外层根导航
+                NavHost(
+                    navController = rootNavController,
+                    startDestination = "main_graph"
+                ) {
+                    // 节点1：主界面，包含底部导航栏的Scaffold
+                    composable("main_graph") {
+                        MainScaffold(
+                            rootNavController = rootNavController
+                        )
+                    }
+
+                    // 节点2：编辑上课记录【独立页面，无底部导航栏】
+                    composable(
+                        route = Route.LessonRecordEdit.route,
+                        arguments = listOf(
+                            navArgument("lessonId") {
+                                type = NavType.LongType
+                            }
+                        )
+                    ) { backStackEntry ->
+                        val lessonId =
+                            backStackEntry.arguments?.getLong("lessonId") ?: return@composable
+                        EditLessonRecordScreen(
+                            lessonRecordId = lessonId,
+                            onBack = {
+                                rootNavController.popBackStack()
+                            }
+                        )
+                    }
+
+                    composable(
+                        route = Route.LessonRecordAdd.route,
+                    ) { backStackEntry ->
+                        AddLessonRecordScreen(
+                            onBack = {
+                                rootNavController.popBackStack()
+                            }
+                        )
+                    }
+                }
             }
         }
     }
 }
 
+/**
+ * 包含底部导航的主脚手架，内部再放子NavHost，只渲染3个Tab页面
+ */
 @Composable
-fun MainScaffold(navController: NavHostController) {
+fun MainScaffold(rootNavController: NavHostController) {
+    val tabNavController = rememberNavController()
+
     val bottomItems = listOf(
         BottomNavItem(
             route = Route.LessonRecordList.route,
@@ -69,7 +119,7 @@ fun MainScaffold(navController: NavHostController) {
     Scaffold(
         bottomBar = {
             NavigationBar {
-                val navBackStackEntry by navController.currentBackStackEntryAsState()
+                val navBackStackEntry by tabNavController.currentBackStackEntryAsState()
                 val currentDestination = navBackStackEntry?.destination
                 bottomItems.forEach { item ->
                     val selected =
@@ -77,8 +127,8 @@ fun MainScaffold(navController: NavHostController) {
                     NavigationBarItem(
                         selected = selected,
                         onClick = {
-                            navController.navigate(item.route) {
-                                popUpTo(navController.graph.findStartDestination().id) {
+                            tabNavController.navigate(item.route) {
+                                popUpTo(tabNavController.graph.findStartDestination().id) {
                                     saveState = true
                                 }
                                 launchSingleTop = true
@@ -97,19 +147,27 @@ fun MainScaffold(navController: NavHostController) {
             }
         }
     ) { innerPadding ->
+        // Tab页面的子NavHost
         NavHost(
-            navController = navController,
+            navController = tabNavController,
             startDestination = Route.LessonRecordList.route,
             modifier = Modifier.padding(innerPadding)
         ) {
             composable(Route.LessonRecordList.route) {
-                LessonRecordScreen()
+                LessonRecordListScreen(
+                    navigateToEditLesson = { lessonId ->
+                        // 向外层rootNav跳转，打开编辑页面，离开底部导航Scaffold
+                        rootNavController.navigate(Route.lessonEdit(lessonId))
+                    },
+                    navigateToAddLesson = { rootNavController.navigate(LessonRecordAdd.route) }
+
+                )
             }
             composable(Route.PaymentRecordList.route) {
-//                PaymentRecordScreen(navController)
+//                PaymentRecordScreen(tabNavController)
             }
             composable(Route.Manage.route) {
-                ManageScreen(navController)
+                ManageScreen(tabNavController)
             }
         }
     }

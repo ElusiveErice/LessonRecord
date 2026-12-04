@@ -16,23 +16,24 @@ class LessonRecordViewModel(
     private val repository: LessonRepository
 ) : ViewModel() {
 
-    private val allLessonRecordsFlow: Flow<List<LessonRecord>> = repository.allRecords
-    private val activeStudentsFlow: Flow<List<Student>> = repository.allActiveStudents
-    private val activeTeachersFlow: Flow<List<Teacher>> = repository.allActiveTeachers
+    private val allLessonRecordsFlow: Flow<List<LessonRecord>> = repository.allLessons
+    val allStudentIncludeDeleted: Flow<List<Student>> = repository.allStudentIncludeDeleted
+    val allTeacherIncludeDeleted: Flow<List<Teacher>> = repository.allTeacherIncludeDeleted
+    val activeStudentsFlow: Flow<List<Student>> = repository.allActiveStudents
+    val activeTeachersFlow: Flow<List<Teacher>> = repository.allActiveTeachers
 
     val uiRecordListState = combine(
         allLessonRecordsFlow,
-        activeStudentsFlow,
-        activeTeachersFlow
+        allStudentIncludeDeleted,
+        allTeacherIncludeDeleted
     ) { records, students, teachers ->
         val stuMap = students.associateBy { it.id }
         val teaMap = teachers.associateBy { it.id }
-
         records.map { rec ->
             LessonRecordWithNames(
                 record = rec,
-                studentName = stuMap[rec.studentId]?.name ?: "已删除学生",
-                teacherName = teaMap[rec.teacherId]?.name ?: "已删除教师"
+                studentName = stuMap[rec.studentId]?.name ?: "不存在",
+                teacherName = teaMap[rec.teacherId]?.name ?: "不存在"
             )
         }
     }.stateIn(
@@ -41,9 +42,25 @@ class LessonRecordViewModel(
         initialValue = emptyList()
     )
 
-    fun deleteLessonRecord(item: LessonRecord) {
+    fun getLessonById(id: Long): Flow<LessonRecord?> {
+        return repository.getLessonById(id)
+    }
+
+    fun updateLesson(record: LessonRecord) {
         viewModelScope.launch {
-            repository.deleteRecord(item)
+            repository.updateLesson(record)
+        }
+    }
+
+    fun deleteLesson(item: LessonRecord) {
+        viewModelScope.launch {
+            repository.deleteLesson(item)
+        }
+    }
+
+    fun insertLesson(record: LessonRecord) {
+        viewModelScope.launch {
+            repository.addLesson(record)
         }
     }
 }

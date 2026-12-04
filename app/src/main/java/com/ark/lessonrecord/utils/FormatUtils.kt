@@ -15,13 +15,18 @@ fun formatLessonNumber(num: Float): String {
     }
 }
 
-fun formatTime(timeMs: Long): String {
-    val sdf = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault())
-    return sdf.format(Date(timeMs))
+/**
+ * 将时间戳毫秒格式化为 yyyy-MM‑dd，例：2026-12‑04
+ */
+fun formatYearMonthDay(ts: Long): String {
+    val sdf = SimpleDateFormat("yyyy-MM‑dd", Locale.CHINA)
+    return sdf.format(Date(ts))
 }
 
-
-val sdf = SimpleDateFormat("yyyy‑MM‑dd HH:mm", Locale.getDefault())
-fun formatTimeStamp(ts: Long): String {
-    return sdf.format(Date(ts))
+/**
+ * 将时间戳毫秒格式化为 MM‑dd，例：12‑04
+ */
+fun formatMonthDay(timestampMs: Long): String {
+    val sdf = SimpleDateFormat("MM‑dd", Locale.CHINA)
+    return sdf.format(timestampMs)
 }

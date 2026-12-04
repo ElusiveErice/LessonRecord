@@ -99,42 +99,42 @@ class LessonRepository(
     /**
      * 全部上课记录
      */
-    val allRecords: Flow<List<LessonRecord>> = lessonRecordDao.getAllRecords()
+    val allLessons: Flow<List<LessonRecord>> = lessonRecordDao.getAllRecords()
 
     /**
      * 根据id查询单条上课记录
      */
-    fun getRecordById(id: Long): Flow<LessonRecord?> = lessonRecordDao.getRecordById(id)
+    fun getLessonById(id: Long): Flow<LessonRecord?> = lessonRecordDao.getRecordById(id)
 
     /**
      * 查询指定学生上课记录
      */
-    fun getRecordsByStudent(sid: Long): Flow<List<LessonRecord>> = lessonRecordDao.getRecordsByStudent(sid)
+    fun getLessonsByStudent(sid: Long): Flow<List<LessonRecord>> = lessonRecordDao.getRecordsByStudent(sid)
 
     /**
      * 查询指定教师上课记录
      */
-    fun getRecordsByTeacher(tid: Long): Flow<List<LessonRecord>> = lessonRecordDao.getRecordsByTeacher(tid)
+    fun getLessonsByTeacher(tid: Long): Flow<List<LessonRecord>> = lessonRecordDao.getRecordsByTeacher(tid)
 
     /**
      * 时间段查询上课记录
      */
-    fun getRecordsByTimeRange(start: Long, end: Long): Flow<List<LessonRecord>> = lessonRecordDao.getRecordsByRange(start, end)
+    fun getLessonsByTimeRange(start: Long, end: Long): Flow<List<LessonRecord>> = lessonRecordDao.getRecordsByRange(start, end)
 
     /**
      * 新增上课记录
      */
-    suspend fun addRecord(record: LessonRecord) = lessonRecordDao.insert(record)
+    suspend fun addLesson(record: LessonRecord) = lessonRecordDao.insert(record)
 
     /**
      * 修改上课记录
      */
-    suspend fun updateRecord(record: LessonRecord) = lessonRecordDao.update(record)
+    suspend fun updateLesson(record: LessonRecord) = lessonRecordDao.update(record)
 
     /**
      * 删除上课记录
      */
-    suspend fun deleteRecord(record: LessonRecord) = lessonRecordDao.deleteRecord(record)
+    suspend fun deleteLesson(record: LessonRecord) = lessonRecordDao.deleteRecord(record)
 
     /**
      * 获取学生累计消耗课时
