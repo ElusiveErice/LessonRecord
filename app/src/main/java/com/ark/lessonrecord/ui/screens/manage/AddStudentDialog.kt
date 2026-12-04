@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -17,7 +16,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.ark.lessonrecord.ui.components.GenderRadioGroup
-import com.ark.lessonrecord.ui.theme.StudentTheme
 
 @Composable
 fun AddStudentDialog(
@@ -36,13 +34,11 @@ fun AddStudentDialog(
         onDismissRequest = {},
         containerColor = MaterialTheme.colorScheme.surface,
         title = {
-            StudentTheme {
-                Text(
-                    text = "新增学生",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSecondaryContainer
-                )
-            }
+            Text(
+                text = "新增学生",
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSecondaryContainer
+            )
         },
         text = {
             Column(
@@ -86,29 +82,23 @@ fun AddStudentDialog(
             }
         },
         confirmButton = {
-            StudentTheme {
-                Button(
-                    onClick = {
-                        val nameTrim = name.trim()
-                        val genderTrim = gender.trim()
-                        nameError = nameTrim.isBlank()
-                        genderError = genderTrim.isBlank()
-                        if (!nameError && !genderError) {
-                            onConfirm(
-                                nameTrim,
-                                genderTrim,
-                                school.trim().ifBlank { null },
-                                contact.trim().ifBlank { null }
-                            )
-                        }
-                    },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer
-                    )
-                ) {
-                    Text("保存")
+            Button(
+                onClick = {
+                    val nameTrim = name.trim()
+                    val genderTrim = gender.trim()
+                    nameError = nameTrim.isBlank()
+                    genderError = genderTrim.isBlank()
+                    if (!nameError && !genderError) {
+                        onConfirm(
+                            nameTrim,
+                            genderTrim,
+                            school.trim().ifBlank { null },
+                            contact.trim().ifBlank { null }
+                        )
+                    }
                 }
+            ) {
+                Text("保存")
             }
         },
         dismissButton = {

@@ -15,6 +15,7 @@ import androidx.compose.ui.platform.LocalContext
 // ========== 全局配色（你的原有，不动） ==========
 private val LightColorScheme = lightColorScheme(
     primary = Color(0xFF00668A),
+    onPrimary = Color.Red,
     secondary = Color(0xFF4D626E),
     tertiary = Color(0xFF799FA9),
     background = Color(0xFFF8FAFC),
@@ -37,14 +38,18 @@ private val DarkColorScheme = darkColorScheme(
 private fun createStudentLightScheme(base: ColorScheme): ColorScheme {
     return base.copy(
         secondaryContainer = Color(0xFFE6F4FF),
-        onSecondaryContainer = Color(0xFF002F5F)
+        onSecondaryContainer = Color(0xFF002F5F),
+        primary = Color(0xFF00668A),
+        onPrimary = Color.Red,
     )
 }
 
 private fun createStudentDarkScheme(base: ColorScheme): ColorScheme {
     return base.copy(
         secondaryContainer = Color(0xFF00477D),
-        onSecondaryContainer = Color(0xFFD1E8FF)
+        onSecondaryContainer = Color(0xFFD1E8FF),
+        primary = Color(0xFF00668A),
+        onPrimary = Color.Red,
     )
 }
 
