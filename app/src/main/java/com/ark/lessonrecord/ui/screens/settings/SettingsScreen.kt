@@ -49,8 +49,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
+import com.ark.lessonrecord.R
 import com.ark.lessonrecord.ui.components.AppTopBar
 import com.ark.lessonrecord.ui.components.subjectOptionList
 import com.ark.lessonrecord.ui.screens.reminder.getReminderVm
@@ -194,7 +196,7 @@ fun SettingsScreen(
             }
 
             Text(
-                text = "课时记录 v${appVersion(context)}",
+                text = "${stringResource(R.string.app_name)} v${appVersion(context)}",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier
@@ -412,12 +414,14 @@ private fun AboutDialog(
 ) {
     val clipboard = LocalClipboardManager.current
     val context = LocalContext.current
+    // 应用名统一从资源取，以后改名只改 strings.xml 一处
+    val appName = stringResource(R.string.app_name)
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("关于与反馈") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("课时记录 v$version", style = MaterialTheme.typography.bodyLarge)
+                Text("$appName v$version", style = MaterialTheme.typography.bodyLarge)
                 Text(
                     text = "一个完全离线的课时与缴费记录本，数据只存在这台手机上，不上传任何服务器。",
                     style = MaterialTheme.typography.bodySmall,
@@ -439,7 +443,7 @@ private fun AboutDialog(
         confirmButton = {
             TextButton(onClick = {
                 val info = buildString {
-                    appendLine("课时记录 v$version")
+                    appendLine("$appName v$version")
                     appendLine("Android ${android.os.Build.VERSION.RELEASE}(API ${android.os.Build.VERSION.SDK_INT})")
                     appendLine("设备 ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}")
                     appendLine("上课 $lessonCount 条 / 缴费 $paymentCount 条 / 学生 $studentCount 人 / 教师 $teacherCount 人")

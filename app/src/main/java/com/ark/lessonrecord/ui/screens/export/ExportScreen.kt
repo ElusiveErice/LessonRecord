@@ -353,7 +353,7 @@ private fun shareFile(context: Context, result: ExportResult) {
         val intent = Intent(Intent.ACTION_SEND).apply {
             type = ExportViewModel.MIME_XLSX
             putExtra(Intent.EXTRA_STREAM, uri)
-            putExtra(Intent.EXTRA_SUBJECT, "课时记录导出数据")
+            putExtra(Intent.EXTRA_SUBJECT, "${context.getString(com.ark.lessonrecord.R.string.app_name)}导出数据")
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
         context.startActivity(Intent.createChooser(intent, "分享导出文件"))

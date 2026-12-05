@@ -29,6 +29,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -333,18 +335,21 @@ class MainActivity : ComponentActivity() {
 fun MainScaffold(rootNavController: NavHostController) {
     val tabNavController = rememberNavController()
 
+    val lessonIcon = ImageVector.vectorResource(R.drawable.ic_lesson_record)
+    val paymentIcon = ImageVector.vectorResource(R.drawable.ic_payment_record)
+
     val bottomItems = listOf(
         BottomNavItem(
             route = Route.LessonRecordList.route,
             label = "上课记录",
-            icon = Icons.AutoMirrored.Outlined.List,
-            selectedIcon = Icons.AutoMirrored.Filled.List
+            icon = lessonIcon,
+            selectedIcon = lessonIcon
         ),
         BottomNavItem(
             route = Route.PaymentRecordList.route,
             label = "缴费记录",
-            icon = Icons.Outlined.Star,
-            selectedIcon = Icons.Filled.Star
+            icon = paymentIcon,
+            selectedIcon = paymentIcon
         ),
         BottomNavItem(
             route = Route.Settings.route,

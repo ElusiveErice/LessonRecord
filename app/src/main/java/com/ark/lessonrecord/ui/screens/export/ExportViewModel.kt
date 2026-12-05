@@ -294,11 +294,13 @@ class ExportViewModel(
     }
 
     /**
-     * 文件名带上导出时间，方便多次导出后区分：课时记录_20261206_1530.xlsx
+     * 文件名带上导出时间，方便多次导出后区分：课时记录本_20261206_1530.xlsx
+     * 应用名从资源里取，改名后不用再改这里
      */
     private fun buildFileName(): String {
         val stamp = SimpleDateFormat("yyyyMMdd_HHmm", Locale.CHINA).format(Date())
-        return "课时记录_$stamp.xlsx"
+        val appName = appContext.getString(com.ark.lessonrecord.R.string.app_name)
+        return "${appName}_$stamp.xlsx"
     }
 
     companion object {
