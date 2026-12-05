@@ -4,7 +4,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material3.Button
@@ -72,11 +74,6 @@ fun EditLessonRecordScreen(
     var lessonCountText by remember { mutableStateOf(record.lessonCount.toString()) }
     var lessonDateTs by remember { mutableLongStateOf(record.lessonDate) }
 
-    var errorStudent by remember { mutableStateOf(false) }
-    var errorTeacher by remember { mutableStateOf(false) }
-    var errorSubject by remember { mutableStateOf(false) }
-    var errorLessonCount by remember { mutableStateOf(false) }
-
     Scaffold(
         topBar = {
             TopAppBar(
@@ -97,25 +94,17 @@ fun EditLessonRecordScreen(
             selectedSubject = selectedSubject,
             lessonCountText = lessonCountText,
             lessonDateTs = lessonDateTs,
-            errorStudent = errorStudent,
-            errorTeacher = errorTeacher,
-            errorSubject = errorSubject,
-            errorLessonCount = errorLessonCount,
             onStudentSelected = {
                 selectedStudentId = it.id
-                errorStudent = false
             },
             onTeacherSelected = {
                 selectedTeacherId = it.id
-                errorTeacher = false
             },
             onSubjectSelected = {
                 selectedSubject = it
-                errorSubject = false
             },
             onLessonCountChange = {
                 lessonCountText = it
-                errorLessonCount = false
             },
             onDateSelect = {
                 lessonDateTs = it
@@ -153,10 +142,6 @@ fun AddLessonRecordScreen(
     var lessonCountText by remember { mutableStateOf("1") }
     var lessonDateTs by remember { mutableLongStateOf(System.currentTimeMillis()) }
 
-    var errorStudent by remember { mutableStateOf(false) }
-    var errorTeacher by remember { mutableStateOf(false) }
-    var errorSubject by remember { mutableStateOf(false) }
-    var errorLessonCount by remember { mutableStateOf(false) }
     Scaffold(
         topBar = {
             TopAppBar(
@@ -177,25 +162,17 @@ fun AddLessonRecordScreen(
             selectedSubject = selectedSubject,
             lessonCountText = lessonCountText,
             lessonDateTs = lessonDateTs,
-            errorStudent = errorStudent,
-            errorTeacher = errorTeacher,
-            errorSubject = errorSubject,
-            errorLessonCount = errorLessonCount,
             onStudentSelected = {
                 selectedStudentId = it.id
-                errorStudent = false
             },
             onTeacherSelected = {
                 selectedTeacherId = it.id
-                errorTeacher = false
             },
             onSubjectSelected = {
                 selectedSubject = it
-                errorSubject = false
             },
             onLessonCountChange = {
                 lessonCountText = it
-                errorLessonCount = false
             },
             onDateSelect = {
                 lessonDateTs = it
@@ -221,6 +198,7 @@ fun AddLessonRecordScreen(
 
 /**
  * 上课记录通用表单，新增、编辑共用
+ * 校验状态放在表单内部：点击保存时计算并回写，输入变化时清除对应错误
  * @param studentList 学生列表
  * @param teacherList 教师列表
  * @param selectedStudentId 当前选中学生id
@@ -228,10 +206,6 @@ fun AddLessonRecordScreen(
  * @param selectedSubject 科目
  * @param lessonCountText 课时字符串
  * @param lessonDateTs 日期毫秒
- * @param errorStudent 学生错误标记
- * @param errorTeacher 教师错误标记
- * @param errorSubject 科目错误标记
- * @param errorLessonCount 课时错误标记
  * @param onStudentSelected 选择学生回调
  * @param onTeacherSelected 选择教师回调
  * @param onSubjectSelected 选择科目回调
@@ -250,10 +224,6 @@ fun LessonRecordForm(
     selectedSubject: String?,
     lessonCountText: String,
     lessonDateTs: Long,
-    errorStudent: Boolean,
-    errorTeacher: Boolean,
-    errorSubject: Boolean,
-    errorLessonCount: Boolean,
     onStudentSelected: (Student) -> Unit,
     onTeacherSelected: (Teacher) -> Unit,
     onSubjectSelected: (String) -> Unit,
@@ -263,6 +233,12 @@ fun LessonRecordForm(
     modifier: Modifier = Modifier
 ) {
     var showDatePicker by remember { mutableStateOf(false) }
+
+    // 校验状态放表单内部，保证提交时真的会置位
+    var errorStudent by remember { mutableStateOf(false) }
+    var errorTeacher by remember { mutableStateOf(false) }
+    var errorSubject by remember { mutableStateOf(false) }
+    var errorLessonCount by remember { mutableStateOf(false) }
 
     val selectedStudent = studentList.firstOrNull { it.id == selectedStudentId }
     val selectedTeacher = teacherList.firstOrNull { it.id == selectedTeacherId }
@@ -296,7 +272,9 @@ fun LessonRecordForm(
     }
 
     Column(
-        modifier = modifier,
+        modifier = modifier
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         ExposedDropdownMenuBox(
@@ -320,7 +298,10 @@ fun LessonRecordForm(
             items = studentList,
             selected = selectedStudent,
             displayText = { it.name },
-            onItemSelect = onStudentSelected,
+            onItemSelect = {
+                onStudentSelected(it)
+                errorStudent = false
+            },
             label = "学生*",
             isError = errorStudent,
             modifier = Modifier.fillMaxWidth()
@@ -330,7 +311,10 @@ fun LessonRecordForm(
             items = teacherList,
             selected = selectedTeacher,
             displayText = { it.name },
-            onItemSelect = onTeacherSelected,
+            onItemSelect = {
+                onTeacherSelected(it)
+                errorTeacher = false
+            },
             label = "教师*",
             isError = errorTeacher,
             modifier = Modifier.fillMaxWidth()
@@ -339,7 +323,10 @@ fun LessonRecordForm(
         SubjectSelect(
             mode = SubjectSelectMode.Single(
                 selected = selectedSubject,
-                onSelect = onSubjectSelected
+                onSelect = {
+                    onSubjectSelected(it)
+                    errorSubject = false
+                }
             ),
             label = "科目*",
             isError = errorSubject,
@@ -363,22 +350,31 @@ fun LessonRecordForm(
                     }
                 }
                 onLessonCountChange(filtered)
+                errorLessonCount = false
             },
             label = { Text("课时数*") },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
             isError = errorLessonCount,
+            supportingText = if (errorLessonCount) {
+                { Text("请输入大于 0 的课时数") }
+            } else null,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
         )
 
         Button(
             onClick = {
-                // 表单内部做校验
+                // 校验结果必须写回 state，否则 isError 永远不会亮
+                val countFloat = lessonCountText.toFloatOrNull()
                 val errStu = selectedStudentId <= 0
                 val errTea = selectedTeacherId <= 0
                 val errSub = selectedSubject.isNullOrBlank()
-                val countFloat = lessonCountText.toFloatOrNull()
                 val errCount = countFloat == null || countFloat <= 0f
+
+                errorStudent = errStu
+                errorTeacher = errTea
+                errorSubject = errSub
+                errorLessonCount = errCount
 
                 if (!errStu && !errTea && !errSub && !errCount) {
                     onSubmit(
