@@ -5,14 +5,15 @@ import androidx.lifecycle.viewModelScope
 import com.ark.lessonrecord.db.PaymentRecord
 import com.ark.lessonrecord.db.Student
 import com.ark.lessonrecord.repository.LessonRepository
+import com.ark.lessonrecord.ui.components.RangeFilter
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import java.time.LocalDate
-import java.time.ZoneId
 
 /**
  * 缴费记录页面的ViewModel
@@ -26,11 +27,25 @@ class PaymentRecordViewModel(
      */
     val activeStudentsFlow: Flow<List<Student>> = repository.allActiveStudents
 
+    // ====================== 列表筛选 ======================
+    private val filterFlow = MutableStateFlow(RangeFilter())
+
+    /** 当前筛选条件 */
+    val filter: StateFlow<RangeFilter> = filterFlow.asStateFlow()
+
+    fun setFilter(newFilter: RangeFilter) {
+        filterFlow.value = newFilter
+    }
+
+    fun clearFilter() {
+        filterFlow.value = RangeFilter()
+    }
+
     /**
-     * 缴费列表 + 学生姓名，按缴费日期倒序（DAO已排序）
+     * 缴费列表 + 学生姓名，按缴费日期倒序（DAO已排序），不含筛选
      * 学生用含软删除的列表做映射，保证历史记录还能显示原姓名
      */
-    val uiPaymentListState = combine(
+    private val allPaymentsWithName = combine(
         repository.allPayments,
         repository.allStudentIncludeDeleted
     ) { payments, students ->
@@ -40,6 +55,19 @@ class PaymentRecordViewModel(
                 payment = pay,
                 studentName = stuMap[pay.studentId]?.name ?: "不存在"
             )
+        }
+    }
+
+    /**
+     * 按筛选条件过滤后的列表，供页面展示
+     */
+    val uiPaymentListState = combine(
+        allPaymentsWithName,
+        filterFlow
+    ) { list, filter ->
+        list.filter { item ->
+            filter.contains(item.payment.payDate) &&
+                    (filter.studentId == null || item.payment.studentId == filter.studentId)
         }
     }.stateIn(
         scope = viewModelScope,
@@ -65,42 +93,4 @@ class PaymentRecordViewModel(
             repository.deletePayment(payment)
         }
     }
-
-    // ====================== 本月汇总 ======================
-    private val zone: ZoneId = ZoneId.systemDefault()
-    private val thisMonth: LocalDate = LocalDate.now().withDayOfMonth(1)
-
-    /** 本月第一天零点 */
-    private val monthStart: Long =
-        thisMonth.atStartOfDay(zone).toInstant().toEpochMilli()
-
-    /** 下月第一天零点 */
-    private val nextMonthStart: Long =
-        thisMonth.plusMonths(1).atStartOfDay(zone).toInstant().toEpochMilli()
-
-    private val monthLabel: String = "${thisMonth.year}年${thisMonth.monthValue}月"
-
-    /**
-     * 本月预缴课时合计与笔数
-     */
-    val monthSummaryState = uiPaymentListState
-        .map { list ->
-            val monthList = list.filter {
-                it.payment.payDate >= monthStart && it.payment.payDate < nextMonthStart
-            }
-            PaymentMonthSummary(
-                monthLabel = monthLabel,
-                totalLesson = monthList.sumOf { it.payment.payLessonCount.toDouble() }.toFloat(),
-                recordCount = monthList.size
-            )
-        }
-        .stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5000),
-            initialValue = PaymentMonthSummary(
-                monthLabel = monthLabel,
-                totalLesson = 0f,
-                recordCount = 0
-            )
-        )
 }

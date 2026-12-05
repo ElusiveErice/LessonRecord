@@ -13,23 +13,16 @@ import com.ark.lessonrecord.db.Student
 import com.ark.lessonrecord.db.StudentLessonStat
 import com.ark.lessonrecord.db.Teacher
 import com.ark.lessonrecord.repository.LessonRepository
+import com.ark.lessonrecord.ui.components.FilterPeriod
+import com.ark.lessonrecord.ui.components.RangeFilter
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import java.time.LocalDate
 import java.time.ZoneId
-
-/**
- * 统计时间范围（以自然月为界，本月即本月 1 号至今）
- */
-enum class StatRange(val label: String, val months: Int) {
-    THIS_MONTH("本月", 1),
-    LAST_3("近 3 个月", 3),
-    LAST_6("近 6 个月", 6),
-    ALL("全部", 0)
-}
 
 /**
  * 趋势图里的一根月柱
@@ -58,10 +51,21 @@ data class LowBalanceItem(
 )
 
 /**
+ * 按科目分布的一行
+ * @param share 占该期间上课课时的比例 0~1
+ */
+data class SubjectItem(
+    val name: String,
+    val hours: Float,
+    val times: Int,
+    val share: Float
+)
+
+/**
  * 统计数据页的界面状态
  */
 data class StatisticsUiState(
-    val range: StatRange = StatRange.THIS_MONTH,
+    val filter: RangeFilter = RangeFilter(period = FilterPeriod.THIS_MONTH),
     val lessonHours: Float = 0f,
     val lessonTimes: Int = 0,
     val payHours: Float = 0f,
@@ -69,6 +73,7 @@ data class StatisticsUiState(
     val studentCount: Int = 0,
     val teacherCount: Int = 0,
     val trend: List<MonthBar> = emptyList(),
+    val subjectDistribution: List<SubjectItem> = emptyList(),
     val studentRanking: List<RankItem> = emptyList(),
     val teacherRanking: List<RankItem> = emptyList(),
     val lowBalance: List<LowBalanceItem> = emptyList()
@@ -76,7 +81,7 @@ data class StatisticsUiState(
     /** 净变化：缴费课时 - 上课课时 */
     val netHours: Float get() = payHours - lessonHours
 
-    /** 当前范围里有没有任何记录 */
+    /** 当前条件里有没有任何记录 */
     val hasData: Boolean get() = lessonTimes > 0 || payTimes > 0
 }
 
@@ -89,7 +94,24 @@ class StatisticsViewModel(
 
     private val zone: ZoneId = ZoneId.systemDefault()
 
-    private val rangeFlow = MutableStateFlow(StatRange.THIS_MONTH)
+    // ====================== 筛选条件 ======================
+    // 默认看本月，和进入页面时的直觉一致
+    private val filterFlow = MutableStateFlow(RangeFilter(period = FilterPeriod.THIS_MONTH))
+
+    /** 学生/教师候选列表，供筛选面板使用 */
+    val activeStudentsFlow: kotlinx.coroutines.flow.Flow<List<Student>> = repository.allActiveStudents
+    val activeTeachersFlow: kotlinx.coroutines.flow.Flow<List<Teacher>> = repository.allActiveTeachers
+
+    /** 当前筛选条件 */
+    val filter: StateFlow<RangeFilter> = filterFlow.asStateFlow()
+
+    fun setFilter(newFilter: RangeFilter) {
+        filterFlow.value = newFilter
+    }
+
+    fun clearFilter() {
+        filterFlow.value = RangeFilter(period = FilterPeriod.ALL)
+    }
 
     /**
      * 一次性打包五路数据源，供状态计算使用
@@ -118,51 +140,49 @@ class StatisticsViewModel(
         )
     }
 
-    val uiState: StateFlow<StatisticsUiState> = combine(rangeFlow, rawFlow) { range, raw ->
-        buildState(range, raw)
+    val uiState: StateFlow<StatisticsUiState> = combine(filterFlow, rawFlow) { filter, raw ->
+        buildState(filter, raw)
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5000),
         initialValue = StatisticsUiState()
     )
 
-    /**
-     * 切换统计范围
-     */
-    fun selectRange(range: StatRange) {
-        rangeFlow.value = range
-    }
-
     // ====================== 状态计算 ======================
 
-    private fun buildState(range: StatRange, raw: RawData): StatisticsUiState {
-        val start = rangeStart(range)
-
-        val lessonsInRange = raw.lessons.filter { it.lessonDate >= start }
-        val paymentsInRange = raw.payments.filter { it.payDate >= start }
+    private fun buildState(filter: RangeFilter, raw: RawData): StatisticsUiState {
+        // 上课记录吃期间 + 学生 + 教师三个条件
+        val lessons = raw.lessons.filter { record ->
+            filter.contains(record.lessonDate) &&
+                    (filter.studentId == null || record.studentId == filter.studentId) &&
+                    (filter.teacherId == null || record.teacherId == filter.teacherId)
+        }
+        // 缴费记录只有学生维度，没有教师
+        val payments = raw.payments.filter { payment ->
+            filter.contains(payment.payDate) &&
+                    (filter.studentId == null || payment.studentId == filter.studentId)
+        }
 
         val studentMap = raw.students.associateBy { it.id }
         val teacherMap = raw.teachers.associateBy { it.id }
 
-        val lessonHours = lessonsInRange.sumOf { it.lessonCount.toDouble() }.toFloat()
-        val payHours = paymentsInRange.sumOf { it.payLessonCount.toDouble() }.toFloat()
-
         return StatisticsUiState(
-            range = range,
-            lessonHours = lessonHours,
-            lessonTimes = lessonsInRange.size,
-            payHours = payHours,
-            payTimes = paymentsInRange.size,
-            studentCount = lessonsInRange.map { it.studentId }.distinct().size,
-            teacherCount = lessonsInRange.map { it.teacherId }.distinct().size,
-            trend = buildTrend(raw),
+            filter = filter,
+            lessonHours = lessons.sumOf { it.lessonCount.toDouble() }.toFloat(),
+            lessonTimes = lessons.size,
+            payHours = payments.sumOf { it.payLessonCount.toDouble() }.toFloat(),
+            payTimes = payments.size,
+            studentCount = lessons.map { it.studentId }.distinct().size,
+            teacherCount = lessons.map { it.teacherId }.distinct().size,
+            trend = buildTrend(raw, filter),
+            subjectDistribution = buildSubjectDistribution(lessons),
             studentRanking = rankBy(
-                lessons = lessonsInRange,
+                lessons = lessons,
                 nameOf = { studentMap[it]?.name ?: "已删除学生" },
                 idOf = { it.studentId }
             ),
             teacherRanking = rankBy(
-                lessons = lessonsInRange,
+                lessons = lessons,
                 nameOf = { teacherMap[it]?.name ?: "已删除教师" },
                 idOf = { it.teacherId }
             ),
@@ -171,20 +191,18 @@ class StatisticsViewModel(
     }
 
     /**
-     * 范围内的起始时间戳（本地自然月 1 号零点），"全部"取最小
-     */
-    private fun rangeStart(range: StatRange): Long {
-        if (range == StatRange.ALL) return Long.MIN_VALUE
-        val firstOfThisMonth = LocalDate.now().withDayOfMonth(1)
-        val startMonth = firstOfThisMonth.minusMonths((range.months - 1).toLong())
-        return startMonth.atStartOfDay(zone).toInstant().toEpochMilli()
-    }
-
-    /**
      * 近 6 个月逐月的上课/缴费课时
-     * 这块固定看 6 个月，不跟随上方范围切换，方便看走势
+     * 固定在最近 6 个月，只跟随学生/教师条件，不跟随期间，方便看走势
      */
-    private fun buildTrend(raw: RawData): List<MonthBar> {
+    private fun buildTrend(raw: RawData, filter: RangeFilter): List<MonthBar> {
+        val lessons = raw.lessons.filter { record ->
+            (filter.studentId == null || record.studentId == filter.studentId) &&
+                    (filter.teacherId == null || record.teacherId == filter.teacherId)
+        }
+        val payments = raw.payments.filter { payment ->
+            filter.studentId == null || payment.studentId == filter.studentId
+        }
+
         val firstOfThisMonth = LocalDate.now().withDayOfMonth(1)
         return (5 downTo 0).map { offset ->
             val month = firstOfThisMonth.minusMonths(offset.toLong())
@@ -192,14 +210,35 @@ class StatisticsViewModel(
             val end = month.plusMonths(1).atStartOfDay(zone).toInstant().toEpochMilli()
             MonthBar(
                 label = "${month.monthValue}月",
-                lessonHours = raw.lessons
+                lessonHours = lessons
                     .filter { it.lessonDate >= start && it.lessonDate < end }
                     .sumOf { it.lessonCount.toDouble() }.toFloat(),
-                payHours = raw.payments
+                payHours = payments
                     .filter { it.payDate >= start && it.payDate < end }
                     .sumOf { it.payLessonCount.toDouble() }.toFloat()
             )
         }
+    }
+
+    /**
+     * 按科目汇总上课课时与次数，按课时从多到少
+     * 科目存在每条上课记录上，这里做一次汇总维度
+     */
+    private fun buildSubjectDistribution(lessons: List<LessonRecord>): List<SubjectItem> {
+        val total = lessons.sumOf { it.lessonCount.toDouble() }.toFloat()
+        return lessons
+            .groupBy { it.subject.ifBlank { SUBJECT_UNKNOWN } }
+            .map { (subject, list) ->
+                val hours = list.sumOf { it.lessonCount.toDouble() }.toFloat()
+                SubjectItem(
+                    name = subject,
+                    hours = hours,
+                    times = list.size,
+                    share = if (total > 0f) hours / total else 0f
+                )
+            }
+            .sortedWith(compareByDescending<SubjectItem> { it.hours }.thenBy { it.name })
+            .take(SUBJECT_LIMIT)
     }
 
     /**
@@ -225,6 +264,7 @@ class StatisticsViewModel(
 
     /**
      * 课时预警：在读学生里剩余课时 ≤ 2 的，按剩余课时从少到多
+     * 这个是当前状态，不跟筛选走
      */
     private fun buildLowBalance(raw: RawData): List<LowBalanceItem> {
         val remainMap = raw.stats.associateBy { it.studentId }
@@ -233,6 +273,14 @@ class StatisticsViewModel(
             .map { LowBalanceItem(it.name, remainMap[it.id]?.remainLesson ?: 0f) }
             .filter { it.remain <= 2f }
             .sortedBy { it.remain }
+    }
+
+    private companion object {
+        /** 科目为空时的兜底名称 */
+        const val SUBJECT_UNKNOWN = "未填写科目"
+
+        /** 科目分布最多展示的条数 */
+        const val SUBJECT_LIMIT = 8
     }
 }
 

@@ -40,6 +40,8 @@ import com.ark.lessonrecord.db.AppDatabase
 import com.ark.lessonrecord.db.LessonRecord
 import com.ark.lessonrecord.repository.LessonRepository
 import com.ark.lessonrecord.ui.components.AppTopBar
+import com.ark.lessonrecord.ui.components.FilterBar
+import com.ark.lessonrecord.ui.components.RangeFilterSheet
 import com.ark.lessonrecord.utils.formatLessonNumber
 import com.ark.lessonrecord.utils.formatMonthDay
 
@@ -55,8 +57,37 @@ fun LessonRecordListScreen(
     viewModel: LessonRecordViewModel = getLessonRecordVm()
 ) {
     val listUiState by viewModel.uiRecordListState.collectAsState()
+    val filter by viewModel.filter.collectAsState()
+    val students by viewModel.activeStudentsFlow.collectAsState(initial = emptyList())
+    val teachers by viewModel.activeTeachersFlow.collectAsState(initial = emptyList())
     var showDeleteConfirm by remember { mutableStateOf(false) }
     var pendingDeleteRecord: LessonRecord? by remember { mutableStateOf(null) }
+    var showFilterSheet by remember { mutableStateOf(false) }
+
+    // 筛选摘要：期间 +（可选）学生 +（可选）教师
+    val filterSummary = buildString {
+        append(filter.periodLabel())
+        filter.studentId?.let { id ->
+            append(" · ")
+            append(students.firstOrNull { it.id == id }?.name ?: "指定学生")
+        }
+        filter.teacherId?.let { id ->
+            append(" · 教师 ")
+            append(teachers.firstOrNull { it.id == id }?.name ?: "指定教师")
+        }
+    }
+
+    if (showFilterSheet) {
+        RangeFilterSheet(
+            filter = filter,
+            students = students,
+            teachers = teachers,
+            showStudent = true,
+            showTeacher = true,
+            onDismiss = { showFilterSheet = false },
+            onConfirm = { viewModel.setFilter(it) }
+        )
+    }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -71,40 +102,53 @@ fun LessonRecordListScreen(
             )
         }
     ) { innerPadding ->
-        Box(
+        Column(
             modifier = Modifier
                 .padding(innerPadding)
                 .fillMaxSize()
         ) {
-            if (listUiState.isEmpty()) {
-                Column(
-                    modifier = Modifier.fillMaxSize(),
-                    verticalArrangement = Arrangement.Center,
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Text(
-                        text = "暂无上课记录\n点击右上角按钮新增",
-                        textAlign = TextAlign.Center
-                    )
-                }
-            } else {
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(vertical = 8.dp)
-                ) {
-                    items(
-                        count = listUiState.size,
-                        key = { index -> listUiState[index].record.id }
-                    ) { index ->
-                        val item = listUiState[index]
-                        LessonRecordItem(
-                            item = item,
-                            onClick = { navigateToEditLesson(item.record.id) },
-                            onDelete = {
-                                pendingDeleteRecord = item.record
-                                showDeleteConfirm = true
-                            }
+            FilterBar(
+                text = filterSummary,
+                active = filter.isActive,
+                onOpen = { showFilterSheet = true },
+                onClear = { viewModel.clearFilter() }
+            )
+
+            Box(modifier = Modifier.fillMaxSize()) {
+                if (listUiState.isEmpty()) {
+                    Column(
+                        modifier = Modifier.fillMaxSize(),
+                        verticalArrangement = Arrangement.Center,
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text(
+                            text = if (filter.isActive) {
+                                "没有符合条件的上课记录\n试试调整筛选条件"
+                            } else {
+                                "暂无上课记录\n点击右上角按钮新增"
+                            },
+                            textAlign = TextAlign.Center
                         )
+                    }
+                } else {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(vertical = 8.dp)
+                    ) {
+                        items(
+                            count = listUiState.size,
+                            key = { index -> listUiState[index].record.id }
+                        ) { index ->
+                            val item = listUiState[index]
+                            LessonRecordItem(
+                                item = item,
+                                onClick = { navigateToEditLesson(item.record.id) },
+                                onDelete = {
+                                    pendingDeleteRecord = item.record
+                                    showDeleteConfirm = true
+                                }
+                            )
+                        }
                     }
                 }
             }

@@ -39,6 +39,8 @@ import com.ark.lessonrecord.db.AppDatabase
 import com.ark.lessonrecord.db.PaymentRecord
 import com.ark.lessonrecord.repository.LessonRepository
 import com.ark.lessonrecord.ui.components.AppTopBar
+import com.ark.lessonrecord.ui.components.FilterBar
+import com.ark.lessonrecord.ui.components.RangeFilterSheet
 import com.ark.lessonrecord.utils.formatLessonNumber
 import com.ark.lessonrecord.utils.formatMonthDay
 
@@ -52,9 +54,30 @@ fun PaymentRecordScreen(
     viewModel: PaymentRecordViewModel = getPaymentRecordVm()
 ) {
     val listUiState by viewModel.uiPaymentListState.collectAsState()
-    val monthSummary by viewModel.monthSummaryState.collectAsState()
+    val filter by viewModel.filter.collectAsState()
+    val students by viewModel.activeStudentsFlow.collectAsState(initial = emptyList())
     var showDeleteConfirm by remember { mutableStateOf(false) }
     var pendingDeletePayment: PaymentRecord? by remember { mutableStateOf(null) }
+    var showFilterSheet by remember { mutableStateOf(false) }
+
+    // 筛选摘要：期间 +（可选）学生
+    val filterSummary = buildString {
+        append(filter.periodLabel())
+        filter.studentId?.let { id ->
+            append(" · ")
+            append(students.firstOrNull { it.id == id }?.name ?: "指定学生")
+        }
+    }
+
+    if (showFilterSheet) {
+        RangeFilterSheet(
+            filter = filter,
+            students = students,
+            showStudent = true,
+            onDismiss = { showFilterSheet = false },
+            onConfirm = { viewModel.setFilter(it) }
+        )
+    }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -75,8 +98,12 @@ fun PaymentRecordScreen(
                 .fillMaxSize()
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
-                // 顶部本月汇总，固定在列表之上
-                PaymentMonthSummaryCard(summary = monthSummary)
+                FilterBar(
+                    text = filterSummary,
+                    active = filter.isActive,
+                    onOpen = { showFilterSheet = true },
+                    onClear = { viewModel.clearFilter() }
+                )
 
                 if (listUiState.isEmpty()) {
                     Box(
@@ -86,7 +113,11 @@ fun PaymentRecordScreen(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "暂无缴费记录\n点击右上角按钮新增",
+                            text = if (filter.isActive) {
+                                "没有符合条件的缴费记录\n试试调整筛选条件"
+                            } else {
+                                "暂无缴费记录\n点击右上角按钮新增"
+                            },
                             textAlign = TextAlign.Center
                         )
                     }
@@ -141,49 +172,6 @@ fun PaymentRecordScreen(
                     }
                 )
             }
-        }
-    }
-}
-
-/**
- * 本月预缴合计卡片
- * @param summary 本月汇总数据
- */
-@Composable
-fun PaymentMonthSummaryCard(summary: PaymentMonthSummary) {
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.primaryContainer
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column {
-                Text(
-                    text = "${summary.monthLabel} 预缴合计",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer
-                )
-                Text(
-                    text = "共 ${summary.recordCount} 笔",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer
-                )
-            }
-            Text(
-                text = "${formatLessonNumber(summary.totalLesson)} 课时",
-                style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.onPrimaryContainer
-            )
         }
     }
 }

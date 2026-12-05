@@ -28,6 +28,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -42,6 +43,10 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.ark.lessonrecord.db.AppDatabase
 import com.ark.lessonrecord.db.PaymentRecord
 import com.ark.lessonrecord.repository.LessonRepository
+import com.ark.lessonrecord.ui.components.FilterBar
+import com.ark.lessonrecord.ui.components.FilterPeriod
+import com.ark.lessonrecord.ui.components.RangeFilterSheet
+import com.ark.lessonrecord.ui.components.summaryText
 import com.ark.lessonrecord.ui.screens.lesson.LessonRecordWithNames
 import com.ark.lessonrecord.ui.theme.StudentTheme
 import com.ark.lessonrecord.utils.formatLessonNumber
@@ -60,8 +65,39 @@ fun StudentDetailScreen(
     viewModel: StudentDetailViewModel = getStudentDetailVm(studentId)
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    val paymentFilter by viewModel.paymentFilter.collectAsState()
+    val lessonFilter by viewModel.lessonFilter.collectAsState()
+    val teachers by viewModel.activeTeachersFlow.collectAsState(initial = emptyList())
     var tabIndex by remember { mutableIntStateOf(0) }
+    var showPaymentFilterSheet by remember { mutableStateOf(false) }
+    var showLessonFilterSheet by remember { mutableStateOf(false) }
     val tabTitles = listOf("缴费流水", "上课流水")
+
+    // 上课流水的摘要要带上教师名；缴费流水只有期间
+    val lessonFilterSummary = lessonFilter.summaryText(
+        studentName = null,
+        teacherName = lessonFilter.teacherId?.let { id -> teachers.firstOrNull { it.id == id }?.name }
+    )
+
+    if (showPaymentFilterSheet) {
+        RangeFilterSheet(
+            filter = paymentFilter,
+            title = "筛选缴费流水",
+            onDismiss = { showPaymentFilterSheet = false },
+            onConfirm = { viewModel.setPaymentFilter(it) }
+        )
+    }
+
+    if (showLessonFilterSheet) {
+        RangeFilterSheet(
+            filter = lessonFilter,
+            teachers = teachers,
+            showTeacher = true,
+            title = "筛选上课流水",
+            onDismiss = { showLessonFilterSheet = false },
+            onConfirm = { viewModel.setLessonFilter(it) }
+        )
+    }
 
     StudentTheme {
         Scaffold(
@@ -111,40 +147,70 @@ fun StudentDetailScreen(
 
                 when (tabIndex) {
                     0 -> {
-                        if (uiState.payments.isEmpty()) {
-                            EmptyHint("暂无缴费记录", Modifier.weight(1f))
-                        } else {
-                            LazyColumn(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .weight(1f),
-                                contentPadding = PaddingValues(vertical = 8.dp)
-                            ) {
-                                items(
-                                    count = uiState.payments.size,
-                                    key = { index -> uiState.payments[index].id }
-                                ) { index ->
-                                    PaymentFlowItem(uiState.payments[index])
+                        Column(modifier = Modifier.fillMaxSize()) {
+                            FilterBar(
+                                text = paymentFilter.periodLabel(),
+                                active = paymentFilter.period != FilterPeriod.ALL,
+                                onOpen = { showPaymentFilterSheet = true },
+                                onClear = { viewModel.clearPaymentFilter() }
+                            )
+                            if (uiState.payments.isEmpty()) {
+                                EmptyHint(
+                                    text = if (paymentFilter.period == FilterPeriod.ALL) {
+                                        "暂无缴费记录"
+                                    } else {
+                                        "当前筛选下暂无缴费流水"
+                                    },
+                                    modifier = Modifier.weight(1f)
+                                )
+                            } else {
+                                LazyColumn(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .weight(1f),
+                                    contentPadding = PaddingValues(vertical = 8.dp)
+                                ) {
+                                    items(
+                                        count = uiState.payments.size,
+                                        key = { index -> uiState.payments[index].id }
+                                    ) { index ->
+                                        PaymentFlowItem(uiState.payments[index])
+                                    }
                                 }
                             }
                         }
                     }
 
                     else -> {
-                        if (uiState.lessons.isEmpty()) {
-                            EmptyHint("暂无上课记录", Modifier.weight(1f))
-                        } else {
-                            LazyColumn(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .weight(1f),
-                                contentPadding = PaddingValues(vertical = 8.dp)
-                            ) {
-                                items(
-                                    count = uiState.lessons.size,
-                                    key = { index -> uiState.lessons[index].record.id }
-                                ) { index ->
-                                    LessonFlowItem(uiState.lessons[index])
+                        Column(modifier = Modifier.fillMaxSize()) {
+                            FilterBar(
+                                text = lessonFilterSummary,
+                                active = lessonFilter.isActive,
+                                onOpen = { showLessonFilterSheet = true },
+                                onClear = { viewModel.clearLessonFilter() }
+                            )
+                            if (uiState.lessons.isEmpty()) {
+                                EmptyHint(
+                                    text = if (lessonFilter.isActive) {
+                                        "当前筛选下暂无上课记录"
+                                    } else {
+                                        "暂无上课记录"
+                                    },
+                                    modifier = Modifier.weight(1f)
+                                )
+                            } else {
+                                LazyColumn(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .weight(1f),
+                                    contentPadding = PaddingValues(vertical = 8.dp)
+                                ) {
+                                    items(
+                                        count = uiState.lessons.size,
+                                        key = { index -> uiState.lessons[index].record.id }
+                                    ) { index ->
+                                        LessonFlowItem(uiState.lessons[index])
+                                    }
                                 }
                             }
                         }

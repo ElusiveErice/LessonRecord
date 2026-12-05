@@ -8,11 +8,17 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.ark.lessonrecord.db.AppDatabase
+import com.ark.lessonrecord.db.LessonRecord
+import com.ark.lessonrecord.db.PaymentRecord
+import com.ark.lessonrecord.db.Student
+import com.ark.lessonrecord.db.Teacher
 import com.ark.lessonrecord.repository.LessonRepository
+import com.ark.lessonrecord.ui.components.RangeFilter
 import com.ark.lessonrecord.utils.XlsxCell
 import com.ark.lessonrecord.utils.XlsxSheet
 import com.ark.lessonrecord.utils.XlsxWriter
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -90,18 +96,41 @@ class ExportViewModel(
 
     private val appContext: Context = context.applicationContext
 
-    /** 四类数据的即时行数 */
+    // ====================== 筛选条件（与列表页同一套） ======================
+    private val filterFlow = MutableStateFlow(RangeFilter())
+
+    /** 当前导出范围 */
+    val filter: StateFlow<RangeFilter> = filterFlow.asStateFlow()
+
+    /** 学生/教师候选列表，供筛选面板使用 */
+    val activeStudentsFlow: Flow<List<Student>> = repository.allActiveStudents
+    val activeTeachersFlow: Flow<List<Teacher>> = repository.allActiveTeachers
+
+    fun setFilter(newFilter: RangeFilter) {
+        filterFlow.value = newFilter
+        // 范围变了，之前生成的文件已经对不上，回退到待导出状态
+        if (_uiState.value is ExportUiState.Done) reset()
+    }
+
+    fun clearFilter() {
+        setFilter(RangeFilter())
+    }
+
+    /** 四类数据的即时行数（跟随筛选范围） */
     val counts: StateFlow<ExportCounts> = combine(
+        filterFlow,
         repository.allActiveStudents,
         repository.allActiveTeachers,
         repository.allLessons,
         repository.allPayments
-    ) { students, teachers, lessons, payments ->
+    ) { filter, students, teachers, lessons, payments ->
+        val filterStudentId = filter.studentId
+        val filterTeacherId = filter.teacherId
         ExportCounts(
-            student = students.size,
-            teacher = teachers.size,
-            lesson = lessons.size,
-            payment = payments.size
+            student = if (filterStudentId == null) students.size else students.count { it.id == filterStudentId },
+            teacher = if (filterTeacherId == null) teachers.size else teachers.count { it.id == filterTeacherId },
+            lesson = lessons.count { it.matches(filter) },
+            payment = payments.count { it.matches(filter) }
         )
     }.stateIn(
         scope = viewModelScope,
@@ -124,7 +153,7 @@ class ExportViewModel(
         viewModelScope.launch {
             _uiState.value = ExportUiState.Working
             try {
-                val sheets = buildSheets(dataSets)
+                val sheets = buildSheets(dataSets, filterFlow.value)
                 val fileName = buildFileName()
                 val dir = File(appContext.cacheDir, EXPORT_DIR).apply { mkdirs() }
                 // 每次导出前清掉旧文件，避免缓存目录堆积
@@ -156,11 +185,19 @@ class ExportViewModel(
 
     // ====================== 取数 + 拼表 ======================
 
-    private suspend fun buildSheets(dataSets: Set<ExportDataSet>): List<XlsxSheet> {
+    /**
+     * 按勾选的数据集拼工作表，全部按当前筛选范围取数
+     * @param filter 列表页同一套条件：期间 +（可选）学生 +（可选）教师
+     */
+    private suspend fun buildSheets(
+        dataSets: Set<ExportDataSet>,
+        filter: RangeFilter
+    ): List<XlsxSheet> {
         val sheets = mutableListOf<XlsxSheet>()
 
         if (ExportDataSet.STUDENT in dataSets) {
             val students = repository.allActiveStudents.first()
+                .filter { filter.studentId == null || it.id == filter.studentId }
             val remainMap = repository.studentLessonStats.first().associateBy { it.studentId }
             sheets += XlsxSheet(
                 name = ExportDataSet.STUDENT.sheetName,
@@ -180,6 +217,7 @@ class ExportViewModel(
 
         if (ExportDataSet.TEACHER in dataSets) {
             val teachers = repository.allActiveTeachers.first()
+                .filter { filter.teacherId == null || it.id == filter.teacherId }
             val totalMap = repository.teacherLessonStats.first().associateBy { it.teacherId }
             sheets += XlsxSheet(
                 name = ExportDataSet.TEACHER.sheetName,
@@ -201,7 +239,7 @@ class ExportViewModel(
             // 姓名映射用含软删除的列表，历史记录里的学生/教师已删除也能导出原姓名
             val students = repository.allStudentIncludeDeleted.first().associateBy { it.id }
             val teachers = repository.allTeacherIncludeDeleted.first().associateBy { it.id }
-            val lessons = repository.allLessons.first()
+            val lessons = repository.allLessons.first().filter { it.matches(filter) }
             sheets += XlsxSheet(
                 name = ExportDataSet.LESSON.sheetName,
                 headers = listOf("上课日期", "学生", "教师", "科目", "课时"),
@@ -220,7 +258,7 @@ class ExportViewModel(
 
         if (ExportDataSet.PAYMENT in dataSets) {
             val students = repository.allStudentIncludeDeleted.first().associateBy { it.id }
-            val payments = repository.allPayments.first()
+            val payments = repository.allPayments.first().filter { it.matches(filter) }
             sheets += XlsxSheet(
                 name = ExportDataSet.PAYMENT.sheetName,
                 headers = listOf("缴费日期", "学生", "预缴课时", "备注"),
@@ -238,6 +276,17 @@ class ExportViewModel(
 
         return sheets
     }
+
+    /** 上课记录是否符合筛选范围 */
+    private fun LessonRecord.matches(filter: RangeFilter): Boolean =
+        filter.contains(lessonDate) &&
+                (filter.studentId == null || studentId == filter.studentId) &&
+                (filter.teacherId == null || teacherId == filter.teacherId)
+
+    /** 缴费记录是否符合筛选范围（没有教师维度） */
+    private fun PaymentRecord.matches(filter: RangeFilter): Boolean =
+        filter.contains(payDate) &&
+                (filter.studentId == null || studentId == filter.studentId)
 
     private fun formatDate(timestamp: Long): String {
         return SimpleDateFormat("yyyy-MM-dd", Locale.CHINA).format(Date(timestamp))

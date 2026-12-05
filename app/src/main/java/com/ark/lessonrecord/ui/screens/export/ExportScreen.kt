@@ -31,6 +31,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -39,11 +40,14 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import com.ark.lessonrecord.ui.components.AppTopBar
+import com.ark.lessonrecord.ui.components.FilterBar
+import com.ark.lessonrecord.ui.components.RangeFilterSheet
+import com.ark.lessonrecord.ui.components.summaryText
 import com.ark.lessonrecord.ui.screens.settings.SettingsGroup
 
 /**
  * 导出数据页
- * 勾选要导出的数据集 → 生成一个 Excel（每类一个工作表）→ 另存到本地 / 分享
+ * 先选范围（期间 + 可选学生/教师），再勾选要导出的数据集 → 生成一个 Excel（每类一个工作表）→ 另存到本地 / 分享
  */
 @Composable
 fun ExportScreen(
@@ -53,12 +57,33 @@ fun ExportScreen(
     val context = LocalContext.current
     val counts by viewModel.counts.collectAsState()
     val uiState by viewModel.uiState.collectAsState()
+    val filter by viewModel.filter.collectAsState()
+    val students by viewModel.activeStudentsFlow.collectAsState(initial = emptyList())
+    val teachers by viewModel.activeTeachersFlow.collectAsState(initial = emptyList())
+    var showFilterSheet by remember { mutableStateOf(false) }
 
     // 勾选状态存成 String 列表，方便 rememberSaveable 在旋转后还原
     var selectedNames by rememberSaveable {
         mutableStateOf(ArrayList(ExportDataSet.entries.map { it.name }))
     }
     val selectedDataSets = ExportDataSet.entries.filter { it.name in selectedNames }
+
+    val filterSummary = filter.summaryText(
+        studentName = filter.studentId?.let { id -> students.firstOrNull { it.id == id }?.name },
+        teacherName = filter.teacherId?.let { id -> teachers.firstOrNull { it.id == id }?.name }
+    )
+
+    if (showFilterSheet) {
+        RangeFilterSheet(
+            filter = filter,
+            students = students,
+            teachers = teachers,
+            showStudent = true,
+            showTeacher = true,
+            onDismiss = { showFilterSheet = false },
+            onConfirm = { viewModel.setFilter(it) }
+        )
+    }
 
     // 系统文件选择器：让用户挑一个保存位置
     val saveLauncher = rememberLauncherForActivityResult(
@@ -97,6 +122,23 @@ fun ExportScreen(
                 modifier = Modifier.padding(horizontal = 4.dp)
             )
 
+            // ====================== 导出范围 ======================
+            FilterBar(
+                text = filterSummary,
+                active = filter.isActive,
+                onOpen = { showFilterSheet = true },
+                onClear = { viewModel.clearFilter() },
+                // 外层 Column 已经有 12dp 边距，这里不再叠加
+                horizontalPadding = 0.dp
+            )
+
+            Text(
+                text = "导出范围：$filterSummary",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 4.dp)
+            )
+
             // ====================== 勾选内容 ======================
             SettingsGroup(title = "导出内容") {
                 ExportDataSet.entries.forEachIndexed { index, dataSet ->
@@ -123,10 +165,14 @@ fun ExportScreen(
             }
 
             // ====================== 生成按钮 ======================
+            // 当前范围内勾选的几类都为空时，没必要生成一个只有表头的文件
+            val totalRows = selectedDataSets.sumOf { counts.of(it) }
+            val hasRows = selectedDataSets.isNotEmpty() && totalRows > 0
+
             Button(
                 onClick = { viewModel.export(selectedDataSets.toSet()) },
                 modifier = Modifier.fillMaxWidth(),
-                enabled = selectedDataSets.isNotEmpty() && uiState !is ExportUiState.Working
+                enabled = hasRows && uiState !is ExportUiState.Working
             ) {
                 if (uiState is ExportUiState.Working) {
                     CircularProgressIndicator(
@@ -144,6 +190,13 @@ fun ExportScreen(
             if (selectedDataSets.isEmpty()) {
                 Text(
                     text = "还没有选择任何内容",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.padding(horizontal = 4.dp)
+                )
+            } else if (!hasRows) {
+                Text(
+                    text = "当前范围没有数据，换个范围试试",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.error,
                     modifier = Modifier.padding(horizontal = 4.dp)

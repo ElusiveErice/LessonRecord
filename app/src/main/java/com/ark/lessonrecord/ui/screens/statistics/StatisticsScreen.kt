@@ -1,7 +1,6 @@
 package com.ark.lessonrecord.ui.screens.statistics
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,8 +19,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -30,6 +27,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -37,10 +37,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.ark.lessonrecord.ui.components.AppTopBar
+import com.ark.lessonrecord.ui.components.FilterBar
+import com.ark.lessonrecord.ui.components.RangeFilterSheet
 import com.ark.lessonrecord.ui.theme.HomeAccent
 import com.ark.lessonrecord.ui.theme.PaymentAccent
 import com.ark.lessonrecord.ui.theme.isDarkScheme
 import com.ark.lessonrecord.utils.formatLessonNumber
+import kotlin.math.roundToInt
 
 /**
  * 统计数据页
@@ -53,11 +56,40 @@ fun StatisticsScreen(
     viewModel: StatisticsViewModel = getStatisticsVm()
 ) {
     val state by viewModel.uiState.collectAsState()
+    val filter by viewModel.filter.collectAsState()
+    val students by viewModel.activeStudentsFlow.collectAsState(initial = emptyList())
+    val teachers by viewModel.activeTeachersFlow.collectAsState(initial = emptyList())
+    var showFilterSheet by remember { mutableStateOf(false) }
 
     // 两个系列的固定色：上课沿用主页灰蓝，缴费沿用缴费页墨绿
     val dark = MaterialTheme.colorScheme.isDarkScheme()
     val lessonColor = if (dark) Color(0xFF9FBECC) else HomeAccent
     val payColor = if (dark) Color(0xFF7ED9B0) else PaymentAccent
+
+    // 筛选摘要：期间 +（可选）学生 +（可选）教师
+    val filterSummary = buildString {
+        append(filter.periodLabel())
+        filter.studentId?.let { id ->
+            append(" · ")
+            append(students.firstOrNull { it.id == id }?.name ?: "指定学生")
+        }
+        filter.teacherId?.let { id ->
+            append(" · 教师 ")
+            append(teachers.firstOrNull { it.id == id }?.name ?: "指定教师")
+        }
+    }
+
+    if (showFilterSheet) {
+        RangeFilterSheet(
+            filter = filter,
+            students = students,
+            teachers = teachers,
+            showStudent = true,
+            showTeacher = true,
+            onDismiss = { showFilterSheet = false },
+            onConfirm = { viewModel.setFilter(it) }
+        )
+    }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -71,25 +103,15 @@ fun StatisticsScreen(
                 .padding(horizontal = 12.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // ====================== 范围切换 ======================
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                StatRange.entries.forEach { range ->
-                    FilterChip(
-                        selected = state.range == range,
-                        onClick = { viewModel.selectRange(range) },
-                        label = { Text(range.label) },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                            selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
-                        )
-                    )
-                }
-            }
+            // ====================== 筛选条 ======================
+            FilterBar(
+                text = filterSummary,
+                active = filter.isActive,
+                onOpen = { showFilterSheet = true },
+                onClear = { viewModel.clearFilter() },
+                // 外层 Column 已经有 12dp 边距，这里不再叠加
+                horizontalPadding = 0.dp
+            )
 
             // ====================== 概览 ======================
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -153,10 +175,10 @@ fun StatisticsScreen(
             }
 
             // ====================== 学生榜 ======================
-            StatSection(title = "学生课时榜 · ${state.range.label}") {
+            StatSection(title = "学生课时榜 · ${state.filter.periodLabel()}") {
                 if (state.studentRanking.isEmpty()) {
                     Column(modifier = Modifier.padding(16.dp)) {
-                        EmptyHint(text = "该时间段暂无上课记录")
+                        EmptyHint(text = "当前条件下暂无上课记录")
                     }
                 } else {
                     val maxHours = state.studentRanking.first().hours
@@ -179,10 +201,10 @@ fun StatisticsScreen(
             }
 
             // ====================== 教师榜 ======================
-            StatSection(title = "教师课时榜 · ${state.range.label}") {
+            StatSection(title = "教师课时榜 · ${state.filter.periodLabel()}") {
                 if (state.teacherRanking.isEmpty()) {
                     Column(modifier = Modifier.padding(16.dp)) {
-                        EmptyHint(text = "该时间段暂无上课记录")
+                        EmptyHint(text = "当前条件下暂无上课记录")
                     }
                 } else {
                     val maxHours = state.teacherRanking.first().hours
@@ -196,6 +218,31 @@ fun StatisticsScreen(
                         }
                         RankRow(
                             index = index,
+                            item = item,
+                            maxHours = maxHours,
+                            color = lessonColor
+                        )
+                    }
+                }
+            }
+
+            // ====================== 科目分布 ======================
+            StatSection(title = "按科目分布 · ${state.filter.periodLabel()}") {
+                if (state.subjectDistribution.isEmpty()) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        EmptyHint(text = "当前条件下暂无上课记录")
+                    }
+                } else {
+                    val maxHours = state.subjectDistribution.first().hours
+                    state.subjectDistribution.forEachIndexed { index, item ->
+                        if (index > 0) {
+                            HorizontalDivider(
+                                modifier = Modifier.padding(start = 16.dp),
+                                thickness = 0.5.dp,
+                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
+                            )
+                        }
+                        SubjectRow(
                             item = item,
                             maxHours = maxHours,
                             color = lessonColor
@@ -455,6 +502,57 @@ private fun RankRow(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(start = 18.dp)
+                .height(5.dp)
+                .clip(RoundedCornerShape(3.dp))
+                .background(color.copy(alpha = 0.16f))
+        ) {
+            val fraction = if (maxHours > 0f) (item.hours / maxHours).coerceIn(0f, 1f) else 0f
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(fraction)
+                    .height(5.dp)
+                    .clip(RoundedCornerShape(3.dp))
+                    .background(color)
+            )
+        }
+    }
+}
+
+/**
+ * 科目分布单行：科目 + 课时 + 次数 + 占比
+ */
+@Composable
+private fun SubjectRow(
+    item: SubjectItem,
+    maxHours: Float,
+    color: Color
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 10.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = item.name,
+                style = MaterialTheme.typography.bodyLarge,
+                modifier = Modifier.weight(1f)
+            )
+            Text(
+                text = "${formatLessonNumber(item.hours)} 课时 · ${item.times} 次",
+                style = MaterialTheme.typography.bodyMedium
+            )
+            Text(
+                text = "${(item.share * 100).roundToInt()}%",
+                style = MaterialTheme.typography.bodySmall,
+                color = color,
+                modifier = Modifier.padding(start = 8.dp)
+            )
+        }
+        Spacer(modifier = Modifier.height(6.dp))
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
                 .height(5.dp)
                 .clip(RoundedCornerShape(3.dp))
                 .background(color.copy(alpha = 0.16f))
