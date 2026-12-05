@@ -13,3 +13,12 @@
 .externalNativeBuild
 .cxx
 local.properties
+
+# 签名材料：密钥与密码都不进版本库，务必自己另存一份备份
+/keystore.properties
+/keystore/
+
+# 打包产物：APK/AAB 属于构建输出，不进版本库（需要留档就放本地 dist 目录，同样忽略）
+*.apk
+*.aab
+/dist/
