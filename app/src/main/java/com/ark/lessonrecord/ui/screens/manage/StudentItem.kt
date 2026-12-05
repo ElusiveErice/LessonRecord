@@ -17,17 +17,25 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.ark.lessonrecord.db.Student
+import com.ark.lessonrecord.utils.formatLessonNumber
 
 @Composable
 fun StudentItem(
     student: Student,
-    remainLessonCount: Int,
+    remainLessonCount: Float,
     onClick: () -> Unit,
     onDeleteClick: () -> Unit
 ) {
+    // 剩余课时为负说明已经超课时，用红色提示
+    val remainColor = if (remainLessonCount < 0f) Color(0xFFC0392B) else Color.Black
+
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -59,7 +67,13 @@ fun StudentItem(
                 }
             }
             Text(
-                text = "性别：${student.gender}｜剩余课时：$remainLessonCount｜学校：${student.school ?: "未填写"}｜联系方式：${student.contact ?: "未填写"}",
+                text = buildAnnotatedString {
+                    append("性别：${student.gender}｜剩余课时：")
+                    withStyle(SpanStyle(color = remainColor, fontWeight = FontWeight.Medium)) {
+                        append(formatLessonNumber(remainLessonCount))
+                    }
+                    append("｜学校：${student.school ?: "未填写"}｜联系方式：${student.contact ?: "未填写"}")
+                },
                 style = MaterialTheme.typography.bodySmall,
                 color = Color.Black,
                 maxLines = 1,

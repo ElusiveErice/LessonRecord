@@ -47,8 +47,8 @@ fun ManageScreen(
     var tabIndex by remember { mutableIntStateOf(0) }
     val tabTitles = listOf("学生管理", "教师管理")
 
-    val studentList by vm.activeStudents.collectAsState()
-    val teacherList by vm.activeTeachers.collectAsState()
+    val studentList by vm.uiStudentList.collectAsState()
+    val teacherList by vm.uiTeacherList.collectAsState()
 
     var showAddStudentDialog by remember { mutableStateOf(false) }
     var showAddTeacherDialog by remember { mutableStateOf(false) }
@@ -100,15 +100,15 @@ fun ManageScreen(
                             ) {
                                 items(
                                     count = studentList.size,
-                                    key = { index -> studentList[index].id }
+                                    key = { index -> studentList[index].student.id }
                                 ) { index ->
-                                    val stu = studentList[index]
+                                    val item = studentList[index]
                                     StudentItem(
-                                        student = stu,
-                                        remainLessonCount = 0,
+                                        student = item.student,
+                                        remainLessonCount = item.remainLessonCount,
                                         onClick = {},
                                         onDeleteClick = {
-                                            deletingStudent = stu
+                                            deletingStudent = item.student
                                             showDeleteStudentDialog = true
                                         }
                                     )
@@ -135,15 +135,15 @@ fun ManageScreen(
                             ) {
                                 items(
                                     count = teacherList.size,
-                                    key = { index -> teacherList[index].id }
+                                    key = { index -> teacherList[index].teacher.id }
                                 ) { index ->
-                                    val tea = teacherList[index]
+                                    val item = teacherList[index]
                                     TeacherItem(
-                                        teacher = tea,
-                                        totalLessonCount = 0,
+                                        teacher = item.teacher,
+                                        totalLessonCount = item.totalLessonCount,
                                         onClick = {},
                                         onDeleteClick = {
-                                            deletingTeacher = tea
+                                            deletingTeacher = item.teacher
                                             showDeleteTeacherDialog = true
                                         }
                                     )

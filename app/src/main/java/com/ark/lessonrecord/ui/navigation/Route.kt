@@ -6,6 +6,7 @@ sealed class Route(val route: String) {
     object Manage : Route("manage_page")
     object LessonRecordEdit : Route("lesson_edit/{lessonId}")
     object LessonRecordAdd : Route("lesson_add")
+    object PaymentRecordAdd : Route("payment_add")
 
     companion object {
         // 构造跳转完整路由字符串

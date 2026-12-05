@@ -34,6 +34,8 @@ import com.ark.lessonrecord.ui.screens.lesson.AddLessonRecordScreen
 import com.ark.lessonrecord.ui.screens.lesson.EditLessonRecordScreen
 import com.ark.lessonrecord.ui.screens.lesson.LessonRecordListScreen
 import com.ark.lessonrecord.ui.screens.manage.ManageScreen
+import com.ark.lessonrecord.ui.screens.payment.AddPaymentRecordScreen
+import com.ark.lessonrecord.ui.screens.payment.PaymentRecordScreen
 import com.ark.lessonrecord.ui.theme.LessonRecordTheme
 
 class MainActivity : ComponentActivity() {
@@ -77,6 +79,17 @@ class MainActivity : ComponentActivity() {
                         route = Route.LessonRecordAdd.route,
                     ) { backStackEntry ->
                         AddLessonRecordScreen(
+                            onBack = {
+                                rootNavController.popBackStack()
+                            }
+                        )
+                    }
+
+                    // 节点3：新增缴费记录【独立页面，无底部导航栏】
+                    composable(
+                        route = Route.PaymentRecordAdd.route,
+                    ) {
+                        AddPaymentRecordScreen(
                             onBack = {
                                 rootNavController.popBackStack()
                             }
@@ -156,7 +169,6 @@ fun MainScaffold(rootNavController: NavHostController) {
             composable(Route.LessonRecordList.route) {
                 LessonRecordListScreen(
                     navigateToEditLesson = { lessonId ->
-                        // 向外层rootNav跳转，打开编辑页面，离开底部导航Scaffold
                         rootNavController.navigate(Route.lessonEdit(lessonId))
                     },
                     navigateToAddLesson = { rootNavController.navigate(LessonRecordAdd.route) }
@@ -164,7 +176,11 @@ fun MainScaffold(rootNavController: NavHostController) {
                 )
             }
             composable(Route.PaymentRecordList.route) {
-//                PaymentRecordScreen(tabNavController)
+                PaymentRecordScreen(
+                    navigateToAddPayment = {
+                        rootNavController.navigate(Route.PaymentRecordAdd.route)
+                    }
+                )
             }
             composable(Route.Manage.route) {
                 ManageScreen(tabNavController)

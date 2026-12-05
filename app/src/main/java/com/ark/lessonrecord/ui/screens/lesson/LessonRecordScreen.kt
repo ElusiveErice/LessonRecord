@@ -160,7 +160,7 @@ fun AddLessonRecordScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("编辑上课记录") },
+                title = { Text("新增上课记录") },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.Default.ArrowBack, contentDescription = "返回")

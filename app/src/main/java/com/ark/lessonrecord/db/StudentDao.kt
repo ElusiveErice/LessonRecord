@@ -55,6 +55,21 @@ interface StudentDao {
     suspend fun restoreStudent(studentId: Long)
 
     /**
+     * 批量统计所有学生的剩余课时，避免列表里逐个学生查询
+     * 剩余课时 = 累计缴费课时 - 累计消耗课时，无记录按0算
+     */
+    @Query(
+        """
+        SELECT s.id AS studentId,
+               IFNULL((SELECT SUM(p.payLessonCount) FROM payment_record p WHERE p.studentId = s.id), 0)
+               - IFNULL((SELECT SUM(l.lessonCount) FROM lesson_record l WHERE l.studentId = s.id), 0)
+               AS remainLesson
+        FROM student s
+        """
+    )
+    fun getStudentLessonStats(): Flow<List<StudentLessonStat>>
+
+    /**
      * 物理删除学生（仅备份清理时使用）
      */
     @Delete

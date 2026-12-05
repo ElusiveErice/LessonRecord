@@ -55,6 +55,19 @@ interface TeacherDao {
     suspend fun restoreTeacher(teacherId: Long)
 
     /**
+     * 批量统计所有教师的累计上课课时，无记录按0算
+     */
+    @Query(
+        """
+        SELECT t.id AS teacherId, IFNULL(SUM(l.lessonCount), 0) AS totalLesson
+        FROM teacher t
+        LEFT JOIN lesson_record l ON l.teacherId = t.id
+        GROUP BY t.id
+        """
+    )
+    fun getTeacherLessonStats(): Flow<List<TeacherLessonStat>>
+
+    /**
      * 物理删除教师（清理备份用）
      */
     @Delete

@@ -20,11 +20,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.ark.lessonrecord.db.Teacher
+import com.ark.lessonrecord.utils.formatLessonNumber
 
 @Composable
 fun TeacherItem(
     teacher: Teacher,
-    totalLessonCount: Int,
+    totalLessonCount: Float,
     onClick: () -> Unit,
     onDeleteClick: () -> Unit
 ) {
@@ -59,7 +60,9 @@ fun TeacherItem(
                 }
             }
             Text(
-                text = "性别：${teacher.gender}｜总课时：$totalLessonCount｜授课科目：${teacher.subject}｜联系方式：${teacher.contact ?: "未填写"}",
+                text = "性别：${teacher.gender}｜总课时：${formatLessonNumber(totalLessonCount)}｜授课科目：${teacher.subject}｜联系方式：${
+                    teacher.contact ?: "未填写"
+                }",
                 style = MaterialTheme.typography.bodySmall,
                 color = Color.Black,
                 maxLines = 1,

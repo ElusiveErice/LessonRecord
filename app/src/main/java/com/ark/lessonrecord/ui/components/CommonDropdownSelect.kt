@@ -42,7 +42,7 @@ fun <T> CommonDropdownSelect(
     ExposedDropdownMenuBox(
         expanded = expanded,
         onExpandedChange = { expanded = !expanded },
-        modifier = Modifier.fillMaxWidth()
+        modifier = modifier.fillMaxWidth()
     ) {
         OutlinedTextField(
             value = selected?.let(displayText) ?: "",
@@ -57,7 +57,7 @@ fun <T> CommonDropdownSelect(
         )
         ExposedDropdownMenu(
             expanded = expanded,
-            onDismissRequest = {}
+            onDismissRequest = { expanded = false }
         ) {
             items.forEach { it ->
                 DropdownMenuItem(

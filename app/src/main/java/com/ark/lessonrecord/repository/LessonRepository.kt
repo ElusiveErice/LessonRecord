@@ -25,6 +25,11 @@ class LessonRepository(
     val allStudentIncludeDeleted: Flow<List<Student>> = studentDao.getAllStudentIncludeDeleted()
 
     /**
+     * 所有学生的剩余课时
+     */
+    val studentLessonStats: Flow<List<StudentLessonStat>> = studentDao.getStudentLessonStats()
+
+    /**
      * 根据id查询学生
      */
     fun getStudentById(id: Long): Flow<Student?> = studentDao.getStudentById(id)
@@ -64,6 +69,11 @@ class LessonRepository(
      * 全部教师（含软删除）
      */
     val allTeacherIncludeDeleted: Flow<List<Teacher>> = teacherDao.getAllTeacherIncludeDeleted()
+
+    /**
+     * 所有教师的累计上课课时
+     */
+    val teacherLessonStats: Flow<List<TeacherLessonStat>> = teacherDao.getTeacherLessonStats()
 
     /**
      * 根据id查询教师
