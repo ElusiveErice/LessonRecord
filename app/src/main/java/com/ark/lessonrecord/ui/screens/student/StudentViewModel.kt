@@ -1,17 +1,20 @@
 package com.ark.lessonrecord.ui.screens.student
 
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.ark.lessonrecord.db.AppDatabase
+import com.ark.lessonrecord.rememberAppContainer
 import com.ark.lessonrecord.db.Student
 import com.ark.lessonrecord.repository.LessonRepository
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -48,6 +51,15 @@ class StudentViewModel(private val repo: LessonRepository) : ViewModel() {
         initialValue = emptyList()
     )
 
+    // 回收站：已被软删除的学生
+    val deletedStudentList = repo.allStudentIncludeDeleted
+        .map { list -> list.filter { it.isDeleted } }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = emptyList()
+        )
+
     fun addStudent(student: Student) {
         viewModelScope.launch { repo.addStudent(student) }
     }
@@ -68,6 +80,22 @@ class StudentViewModel(private val repo: LessonRepository) : ViewModel() {
     fun restoreStudent(id: Long) {
         viewModelScope.launch { repo.restoreStudent(id) }
     }
+
+    fun physicalDeleteStudent(student: Student) {
+        viewModelScope.launch {
+            // 学生可能还有上课/缴费记录，外键约束下会删不掉，这里兜住异常给出提示
+            runCatching { repo.physicalDeleteStudent(student) }
+                .onFailure { _message.value = "【${student.name}】还有上课或缴费记录，无法彻底删除" }
+        }
+    }
+
+    // 一次性提示（Snackbar 用），取走后置空
+    private val _message = MutableStateFlow<String?>(null)
+    val message: StateFlow<String?> = _message.asStateFlow()
+
+    fun consumeMessage() {
+        _message.value = null
+    }
 }
 
 /**
@@ -75,18 +103,11 @@ class StudentViewModel(private val repo: LessonRepository) : ViewModel() {
  */
 @Composable
 fun getStudentVm(): StudentViewModel {
-    val appContext = LocalContext.current.applicationContext
-    val db = AppDatabase.getInstance(appContext)
-    val repo = LessonRepository(
-        studentDao = db.studentDao(),
-        teacherDao = db.teacherDao(),
-        lessonRecordDao = db.lessonRecordDao(),
-        paymentRecordDao = db.paymentRecordDao()
-    )
+    val container = rememberAppContainer()
     return viewModel(factory = object : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
-            return StudentViewModel(repo) as T
+            return StudentViewModel(container.repository) as T
         }
     })
 }

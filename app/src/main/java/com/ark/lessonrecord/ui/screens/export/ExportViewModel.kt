@@ -2,16 +2,15 @@ package com.ark.lessonrecord.ui.screens.export
 
 import android.content.Context
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.ark.lessonrecord.db.AppDatabase
 import com.ark.lessonrecord.db.LessonRecord
 import com.ark.lessonrecord.db.PaymentRecord
 import com.ark.lessonrecord.db.Student
 import com.ark.lessonrecord.db.Teacher
+import com.ark.lessonrecord.rememberAppContainer
 import com.ark.lessonrecord.repository.LessonRepository
 import com.ark.lessonrecord.ui.components.RangeFilter
 import com.ark.lessonrecord.utils.XlsxCell
@@ -312,18 +311,11 @@ class ExportViewModel(
  */
 @Composable
 fun getExportVm(): ExportViewModel {
-    val appContext = LocalContext.current.applicationContext
-    val db = AppDatabase.getInstance(appContext)
-    val repo = LessonRepository(
-        studentDao = db.studentDao(),
-        teacherDao = db.teacherDao(),
-        lessonRecordDao = db.lessonRecordDao(),
-        paymentRecordDao = db.paymentRecordDao()
-    )
+    val container = rememberAppContainer()
     return viewModel(factory = object : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
-            return ExportViewModel(context = appContext, repository = repo) as T
+            return ExportViewModel(context = container.appContext, repository = container.repository) as T
         }
     })
 }

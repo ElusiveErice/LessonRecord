@@ -45,15 +45,16 @@ import com.ark.lessonrecord.ui.screens.lesson.LessonRecordListScreen
 import com.ark.lessonrecord.ui.screens.student.StudentDetailScreen
 import com.ark.lessonrecord.ui.screens.student.StudentFormScreen
 import com.ark.lessonrecord.ui.screens.student.StudentManageScreen
+import com.ark.lessonrecord.ui.screens.student.StudentTrashScreen
 import com.ark.lessonrecord.ui.screens.teacher.TeacherDetailScreen
 import com.ark.lessonrecord.ui.screens.teacher.TeacherFormScreen
 import com.ark.lessonrecord.ui.screens.teacher.TeacherManageScreen
-import com.ark.lessonrecord.ui.screens.payment.AddPaymentRecordScreen
+import com.ark.lessonrecord.ui.screens.teacher.TeacherTrashScreen
+import com.ark.lessonrecord.ui.screens.payment.PaymentFormScreen
 import com.ark.lessonrecord.ui.screens.payment.PaymentRecordScreen
 import com.ark.lessonrecord.ui.screens.export.ExportScreen
 import com.ark.lessonrecord.ui.screens.settings.SettingsScreen
 import com.ark.lessonrecord.ui.screens.statistics.StatisticsScreen
-import com.ark.lessonrecord.ui.screens.student.StudentDetailScreen
 import com.ark.lessonrecord.ui.theme.HomeAccent
 import com.ark.lessonrecord.ui.theme.LessonRecordTheme
 import com.ark.lessonrecord.ui.theme.PaymentAccent
@@ -105,9 +106,29 @@ class MainActivity : ComponentActivity() {
 
                     // 节点4：新增缴费记录
                     composable(Route.PaymentRecordAdd.route) {
+                        // 缴费相关页面统一套收款风格局部主题
                         PaymentTheme {
-                            AddPaymentRecordScreen(
+                            PaymentFormScreen(
                                 onBack = { rootNavController.popBackStack() }
+                            )
+                        }
+                    }
+
+                    // 节点4-2：编辑缴费记录
+                    composable(
+                        route = Route.PaymentRecordEdit.route,
+                        arguments = listOf(
+                            navArgument("paymentId") {
+                                type = NavType.LongType
+                            }
+                        )
+                    ) { backStackEntry ->
+                        val paymentId =
+                            backStackEntry.arguments?.getLong("paymentId") ?: return@composable
+                        PaymentTheme {
+                            PaymentFormScreen(
+                                onBack = { rootNavController.popBackStack() },
+                                paymentId = paymentId
                             )
                         }
                     }
@@ -126,7 +147,13 @@ class MainActivity : ComponentActivity() {
                         StudentDetailScreen(
                             studentId = studentId,
                             onBack = { rootNavController.popBackStack() },
-                            onEdit = { id -> rootNavController.navigate(Route.studentEdit(id)) }
+                            onEdit = { id -> rootNavController.navigate(Route.studentEdit(id)) },
+                            onEditLesson = { lessonId ->
+                                rootNavController.navigate(Route.lessonEdit(lessonId))
+                            },
+                            onEditPayment = { pid ->
+                                rootNavController.navigate(Route.paymentEdit(pid))
+                            }
                         )
                     }
 
@@ -139,7 +166,17 @@ class MainActivity : ComponentActivity() {
                             },
                             onAddStudent = {
                                 rootNavController.navigate(Route.StudentAdd.route)
+                            },
+                            onOpenTrash = {
+                                rootNavController.navigate(Route.StudentTrash.route)
                             }
+                        )
+                    }
+
+                    // 节点6-2：学生回收站
+                    composable(Route.StudentTrash.route) {
+                        StudentTrashScreen(
+                            onBack = { rootNavController.popBackStack() }
                         )
                     }
 
@@ -176,7 +213,17 @@ class MainActivity : ComponentActivity() {
                             },
                             onAddTeacher = {
                                 rootNavController.navigate(Route.TeacherAdd.route)
+                            },
+                            onOpenTrash = {
+                                rootNavController.navigate(Route.TeacherTrash.route)
                             }
+                        )
+                    }
+
+                    // 节点8-1：教师回收站
+                    composable(Route.TeacherTrash.route) {
+                        TeacherTrashScreen(
+                            onBack = { rootNavController.popBackStack() }
                         )
                     }
 
@@ -194,7 +241,10 @@ class MainActivity : ComponentActivity() {
                         TeacherDetailScreen(
                             teacherId = teacherId,
                             onBack = { rootNavController.popBackStack() },
-                            onEdit = { id -> rootNavController.navigate(Route.teacherEdit(id)) }
+                            onEdit = { id -> rootNavController.navigate(Route.teacherEdit(id)) },
+                            onEditLesson = { lessonId ->
+                                rootNavController.navigate(Route.lessonEdit(lessonId))
+                            }
                         )
                     }
 
@@ -364,6 +414,9 @@ fun MainScaffold(rootNavController: NavHostController) {
                     PaymentRecordScreen(
                         navigateToAddPayment = {
                             rootNavController.navigate(Route.PaymentRecordAdd.route)
+                        },
+                        navigateToEditPayment = { paymentId ->
+                            rootNavController.navigate(Route.paymentEdit(paymentId))
                         }
                     )
                 }

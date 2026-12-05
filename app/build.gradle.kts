@@ -71,15 +71,6 @@ dependencies {
     kapt("androidx.room:room-compiler:2.7.0")
     implementation("androidx.room:room-ktx:2.7.0")
 
-    // Accompanist 权限
-    implementation("com.google.accompanist:accompanist-permissions:0.37.0")
-
-    // EasyExcel 导出Excel
-    implementation("com.alibaba:easyexcel:3.3.2")
-
-    // MPAndroidChart 做统计图表
-    implementation("com.github.PhilJay:MPAndroidChart:v3.1.0")
-
     // 核心图标（Add、Delete 这些基础图标就在这里，推荐）
     implementation("androidx.compose.material:material-icons-core:1.7.0")
 

@@ -1,15 +1,14 @@
 package com.ark.lessonrecord.ui.screens.teacher
 
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.ark.lessonrecord.db.AppDatabase
 import com.ark.lessonrecord.db.LessonRecord
 import com.ark.lessonrecord.db.Student
 import com.ark.lessonrecord.db.Teacher
+import com.ark.lessonrecord.rememberAppContainer
 import com.ark.lessonrecord.repository.LessonRepository
 import com.ark.lessonrecord.ui.components.RangeFilter
 import com.ark.lessonrecord.ui.screens.lesson.LessonRecordWithNames
@@ -129,20 +128,13 @@ class TeacherDetailViewModel(
  */
 @Composable
 fun getTeacherDetailVm(teacherId: Long): TeacherDetailViewModel {
-    val appContext = LocalContext.current.applicationContext
-    val db = AppDatabase.getInstance(appContext)
-    val repo = LessonRepository(
-        studentDao = db.studentDao(),
-        teacherDao = db.teacherDao(),
-        lessonRecordDao = db.lessonRecordDao(),
-        paymentRecordDao = db.paymentRecordDao()
-    )
+    val container = rememberAppContainer()
     return viewModel(
         key = "teacher_detail_$teacherId",
         factory = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T {
-                return TeacherDetailViewModel(repository = repo, teacherId = teacherId) as T
+                return TeacherDetailViewModel(repository = container.repository, teacherId = teacherId) as T
             }
         }
     )

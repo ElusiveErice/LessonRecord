@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -84,6 +85,21 @@ class PaymentRecordViewModel(
             onDone()
         }
     }
+
+    /**
+     * 修改缴费记录，更新完成后再回调
+     */
+    fun updatePayment(payment: PaymentRecord, onDone: () -> Unit = {}) {
+        viewModelScope.launch {
+            repository.updatePayment(payment)
+            onDone()
+        }
+    }
+
+    /**
+     * 读取单条缴费记录（编辑页预填用），没有则返回 null
+     */
+    suspend fun findPayment(id: Long): PaymentRecord? = repository.getPaymentById(id).first()
 
     /**
      * 删除缴费记录（物理删除，用于录错纠错）

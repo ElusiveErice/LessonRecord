@@ -1,6 +1,7 @@
 package com.ark.lessonrecord.ui.screens.teacher
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -51,12 +52,14 @@ import com.ark.lessonrecord.utils.formatMonthDay
  * @param teacherId 教师id
  * @param onBack 返回上一页
  * @param onEdit 点击右上角进入编辑教师页
+ * @param onEditLesson 点击上课流水进入编辑上课记录页
  */
 @Composable
 fun TeacherDetailScreen(
     teacherId: Long,
     onBack: () -> Unit,
     onEdit: (Long) -> Unit,
+    onEditLesson: (Long) -> Unit,
     viewModel: TeacherDetailViewModel = getTeacherDetailVm(teacherId)
 ) {
     val uiState by viewModel.uiState.collectAsState()
@@ -152,7 +155,10 @@ fun TeacherDetailScreen(
                                     count = uiState.lessons.size,
                                     key = { index -> uiState.lessons[index].record.id }
                                 ) { index ->
-                                    TeacherLessonItem(uiState.lessons[index])
+                                    TeacherLessonItem(
+                                        item = uiState.lessons[index],
+                                        onClick = { onEditLesson(uiState.lessons[index].record.id) }
+                                    )
                                 }
                             }
                         }
@@ -239,11 +245,15 @@ private fun TeacherHeaderCard(uiState: TeacherDetailUiState) {
  * 上课流水行：日期 + 科目，下面是学生
  */
 @Composable
-private fun TeacherLessonItem(item: LessonRecordWithNames) {
+private fun TeacherLessonItem(
+    item: LessonRecordWithNames,
+    onClick: () -> Unit
+) {
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 4.dp),
+            .padding(horizontal = 12.dp, vertical = 4.dp)
+            .clickable(onClick = onClick),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
     ) {
         Row(

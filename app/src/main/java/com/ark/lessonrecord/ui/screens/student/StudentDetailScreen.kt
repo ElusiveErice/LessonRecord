@@ -1,5 +1,6 @@
 package com.ark.lessonrecord.ui.screens.student
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -33,15 +34,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.ark.lessonrecord.db.AppDatabase
 import com.ark.lessonrecord.db.PaymentRecord
-import com.ark.lessonrecord.repository.LessonRepository
+import com.ark.lessonrecord.rememberAppContainer
 import com.ark.lessonrecord.ui.components.AppTopBar
 import com.ark.lessonrecord.ui.components.FilterBar
 import com.ark.lessonrecord.ui.components.FilterPeriod
@@ -64,6 +63,8 @@ fun StudentDetailScreen(
     studentId: Long,
     onBack: () -> Unit,
     onEdit: (Long) -> Unit,
+    onEditLesson: (Long) -> Unit,
+    onEditPayment: (Long) -> Unit,
     viewModel: StudentDetailViewModel = getStudentDetailVm(studentId)
 ) {
     val uiState by viewModel.uiState.collectAsState()
@@ -177,7 +178,10 @@ fun StudentDetailScreen(
                                         count = uiState.payments.size,
                                         key = { index -> uiState.payments[index].id }
                                     ) { index ->
-                                        PaymentFlowItem(uiState.payments[index])
+                                        PaymentFlowItem(
+                                            payment = uiState.payments[index],
+                                            onClick = { onEditPayment(uiState.payments[index].id) }
+                                        )
                                     }
                                 }
                             }
@@ -212,7 +216,10 @@ fun StudentDetailScreen(
                                         count = uiState.lessons.size,
                                         key = { index -> uiState.lessons[index].record.id }
                                     ) { index ->
-                                        LessonFlowItem(uiState.lessons[index])
+                                        LessonFlowItem(
+                                            item = uiState.lessons[index],
+                                            onClick = { onEditLesson(uiState.lessons[index].record.id) }
+                                        )
                                     }
                                 }
                             }
@@ -283,11 +290,15 @@ fun StudentHeaderCard(uiState: StudentDetailUiState) {
  * 缴费流水行
  */
 @Composable
-fun PaymentFlowItem(payment: PaymentRecord) {
+fun PaymentFlowItem(
+    payment: PaymentRecord,
+    onClick: () -> Unit
+) {
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 4.dp),
+            .padding(horizontal = 12.dp, vertical = 4.dp)
+            .clickable(onClick = onClick),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
     ) {
         Row(
@@ -322,11 +333,15 @@ fun PaymentFlowItem(payment: PaymentRecord) {
  * 上课流水行
  */
 @Composable
-fun LessonFlowItem(item: LessonRecordWithNames) {
+fun LessonFlowItem(
+    item: LessonRecordWithNames,
+    onClick: () -> Unit
+) {
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 4.dp),
+            .padding(horizontal = 12.dp, vertical = 4.dp)
+            .clickable(onClick = onClick),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
     ) {
         Row(
@@ -379,20 +394,13 @@ fun EmptyHint(text: String, modifier: Modifier = Modifier) {
  */
 @Composable
 fun getStudentDetailVm(studentId: Long): StudentDetailViewModel {
-    val appContext = LocalContext.current.applicationContext
-    val db = AppDatabase.getInstance(appContext)
-    val repo = LessonRepository(
-        studentDao = db.studentDao(),
-        teacherDao = db.teacherDao(),
-        lessonRecordDao = db.lessonRecordDao(),
-        paymentRecordDao = db.paymentRecordDao()
-    )
+    val container = rememberAppContainer()
     return viewModel(
         key = "student_detail_$studentId",
         factory = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T {
-                return StudentDetailViewModel(repository = repo, studentId = studentId) as T
+                return StudentDetailViewModel(repository = container.repository, studentId = studentId) as T
             }
         }
     )

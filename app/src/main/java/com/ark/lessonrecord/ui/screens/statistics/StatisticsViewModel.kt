@@ -5,8 +5,6 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.platform.LocalContext
-import com.ark.lessonrecord.db.AppDatabase
 import com.ark.lessonrecord.db.LessonRecord
 import com.ark.lessonrecord.db.PaymentRecord
 import com.ark.lessonrecord.db.Student
@@ -15,6 +13,7 @@ import com.ark.lessonrecord.db.Teacher
 import com.ark.lessonrecord.repository.LessonRepository
 import com.ark.lessonrecord.ui.components.FilterPeriod
 import com.ark.lessonrecord.ui.components.RangeFilter
+import com.ark.lessonrecord.rememberAppContainer
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -289,18 +288,11 @@ class StatisticsViewModel(
  */
 @Composable
 fun getStatisticsVm(): StatisticsViewModel {
-    val appContext = LocalContext.current.applicationContext
-    val db = AppDatabase.getInstance(appContext)
-    val repo = LessonRepository(
-        studentDao = db.studentDao(),
-        teacherDao = db.teacherDao(),
-        lessonRecordDao = db.lessonRecordDao(),
-        paymentRecordDao = db.paymentRecordDao()
-    )
+    val container = rememberAppContainer()
     return viewModel(factory = object : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
-            return StatisticsViewModel(repository = repo) as T
+            return StatisticsViewModel(repository = container.repository) as T
         }
     })
 }

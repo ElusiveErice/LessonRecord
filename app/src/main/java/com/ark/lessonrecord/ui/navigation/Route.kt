@@ -10,9 +10,12 @@ sealed class Route(val route: String) {
     object LessonRecordEdit : Route("lesson_edit/{lessonId}")
     object LessonRecordAdd : Route("lesson_add")
     object PaymentRecordAdd : Route("payment_add")
+    object PaymentRecordEdit : Route("payment_edit/{paymentId}")
     object StudentDetail : Route("student_detail/{studentId}")
     object StudentManage : Route("student_manage")
+    object StudentTrash : Route("student_trash")
     object TeacherManage : Route("teacher_manage")
+    object TeacherTrash : Route("teacher_trash")
     object TeacherDetail : Route("teacher_detail/{teacherId}")
     object StudentAdd : Route("student_add")
     object TeacherAdd : Route("teacher_add")
@@ -25,6 +28,11 @@ sealed class Route(val route: String) {
         // 构造跳转完整路由字符串
         fun lessonEdit(lessonId: Long): String {
             return "lesson_edit/$lessonId"
+        }
+
+        // 构造缴费记录编辑页路由
+        fun paymentEdit(paymentId: Long): String {
+            return "payment_edit/$paymentId"
         }
 
         // 构造学生详情页路由
