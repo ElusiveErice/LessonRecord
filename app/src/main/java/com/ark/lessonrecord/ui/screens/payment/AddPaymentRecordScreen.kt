@@ -10,19 +10,16 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material3.Button
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -35,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.ark.lessonrecord.db.PaymentRecord
+import com.ark.lessonrecord.ui.components.AppTopBar
 import com.ark.lessonrecord.ui.components.CommonDropdownSelect
 import com.ark.lessonrecord.utils.formatMonthDay
 import com.ark.lessonrecord.utils.localDayStartToUtcDayMillis
@@ -93,16 +91,9 @@ fun AddPaymentRecordScreen(
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text("新增缴费记录") },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "返回"
-                        )
-                    }
-                }
+            AppTopBar(
+                title = "新增缴费记录",
+                onBack = onBack
             )
         }
     ) { innerPadding ->
