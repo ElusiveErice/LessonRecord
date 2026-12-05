@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 导出文件分享用的路径映射：只暴露缓存目录下的 exports 子目录 -->
+<paths>
+    <cache-path
+        name="exports"
+        path="exports/" />
+</paths>

@@ -1,0 +1,487 @@
+package com.ark.lessonrecord.ui.screens.statistics
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import com.ark.lessonrecord.ui.components.AppTopBar
+import com.ark.lessonrecord.ui.theme.HomeAccent
+import com.ark.lessonrecord.ui.theme.PaymentAccent
+import com.ark.lessonrecord.ui.theme.isDarkScheme
+import com.ark.lessonrecord.utils.formatLessonNumber
+
+/**
+ * 统计数据页
+ * 范围可切换（本月 / 近 3 月 / 近 6 月 / 全部），概览与榜单跟随范围；
+ * 走势图固定看近 6 个月，方便观察趋势
+ */
+@Composable
+fun StatisticsScreen(
+    onBack: () -> Unit,
+    viewModel: StatisticsViewModel = getStatisticsVm()
+) {
+    val state by viewModel.uiState.collectAsState()
+
+    // 两个系列的固定色：上课沿用主页灰蓝，缴费沿用缴费页墨绿
+    val dark = MaterialTheme.colorScheme.isDarkScheme()
+    val lessonColor = if (dark) Color(0xFF9FBECC) else HomeAccent
+    val payColor = if (dark) Color(0xFF7ED9B0) else PaymentAccent
+
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        topBar = { AppTopBar(title = "统计数据", onBack = onBack) }
+    ) { innerPadding ->
+        Column(
+            modifier = Modifier
+                .padding(innerPadding)
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 12.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            // ====================== 范围切换 ======================
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                StatRange.entries.forEach { range ->
+                    FilterChip(
+                        selected = state.range == range,
+                        onClick = { viewModel.selectRange(range) },
+                        label = { Text(range.label) },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                            selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
+                    )
+                }
+            }
+
+            // ====================== 概览 ======================
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OverviewCard(
+                        label = "上课课时",
+                        value = formatLessonNumber(state.lessonHours),
+                        unit = "课时 ｜ ${state.lessonTimes} 次",
+                        valueColor = lessonColor,
+                        modifier = Modifier.weight(1f)
+                    )
+                    OverviewCard(
+                        label = "缴费课时",
+                        value = formatLessonNumber(state.payHours),
+                        unit = "课时 ｜ ${state.payTimes} 笔",
+                        valueColor = payColor,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OverviewCard(
+                        label = "净变化",
+                        value = (if (state.netHours > 0) "+" else "") + formatLessonNumber(state.netHours),
+                        unit = "缴费 - 上课",
+                        valueColor = if (state.netHours < 0) {
+                            MaterialTheme.colorScheme.error
+                        } else {
+                            MaterialTheme.colorScheme.onSurface
+                        },
+                        modifier = Modifier.weight(1f)
+                    )
+                    OverviewCard(
+                        label = "涉及人数",
+                        value = "${state.studentCount} 生 ${state.teacherCount} 师",
+                        unit = "按上课记录统计",
+                        valueColor = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+
+            // ====================== 月度趋势 ======================
+            StatSection(title = "近 6 个月课时走势") {
+                Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        LegendDot(color = lessonColor, text = "上课课时")
+                        Spacer(modifier = Modifier.width(14.dp))
+                        LegendDot(color = payColor, text = "缴费课时")
+                    }
+                    Spacer(modifier = Modifier.height(12.dp))
+                    if (state.trend.all { it.lessonHours == 0f && it.payHours == 0f }) {
+                        EmptyHint(text = "近 6 个月还没有记录")
+                    } else {
+                        MonthTrendChart(
+                            trend = state.trend,
+                            lessonColor = lessonColor,
+                            payColor = payColor
+                        )
+                    }
+                }
+            }
+
+            // ====================== 学生榜 ======================
+            StatSection(title = "学生课时榜 · ${state.range.label}") {
+                if (state.studentRanking.isEmpty()) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        EmptyHint(text = "该时间段暂无上课记录")
+                    }
+                } else {
+                    val maxHours = state.studentRanking.first().hours
+                    state.studentRanking.forEachIndexed { index, item ->
+                        if (index > 0) {
+                            HorizontalDivider(
+                                modifier = Modifier.padding(start = 16.dp),
+                                thickness = 0.5.dp,
+                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
+                            )
+                        }
+                        RankRow(
+                            index = index,
+                            item = item,
+                            maxHours = maxHours,
+                            color = lessonColor
+                        )
+                    }
+                }
+            }
+
+            // ====================== 教师榜 ======================
+            StatSection(title = "教师课时榜 · ${state.range.label}") {
+                if (state.teacherRanking.isEmpty()) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        EmptyHint(text = "该时间段暂无上课记录")
+                    }
+                } else {
+                    val maxHours = state.teacherRanking.first().hours
+                    state.teacherRanking.forEachIndexed { index, item ->
+                        if (index > 0) {
+                            HorizontalDivider(
+                                modifier = Modifier.padding(start = 16.dp),
+                                thickness = 0.5.dp,
+                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
+                            )
+                        }
+                        RankRow(
+                            index = index,
+                            item = item,
+                            maxHours = maxHours,
+                            color = lessonColor
+                        )
+                    }
+                }
+            }
+
+            // ====================== 课时预警 ======================
+            if (state.lowBalance.isNotEmpty()) {
+                StatSection(title = "课时预警 · 剩余 ≤ 2 课时") {
+                    state.lowBalance.forEachIndexed { index, item ->
+                        if (index > 0) {
+                            HorizontalDivider(
+                                modifier = Modifier.padding(start = 16.dp),
+                                thickness = 0.5.dp,
+                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
+                            )
+                        }
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Warning,
+                                contentDescription = null,
+                                tint = if (item.remain <= 0f) {
+                                    MaterialTheme.colorScheme.error
+                                } else {
+                                    MaterialTheme.colorScheme.tertiary
+                                },
+                                modifier = Modifier.width(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Text(
+                                text = item.name,
+                                style = MaterialTheme.typography.bodyLarge,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Text(
+                                text = if (item.remain <= 0f) {
+                                    "已欠 ${formatLessonNumber(-item.remain)} 课时"
+                                } else {
+                                    "剩 ${formatLessonNumber(item.remain)} 课时"
+                                },
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = if (item.remain <= 0f) {
+                                    MaterialTheme.colorScheme.error
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+
+            Text(
+                text = "统计口径：上课课时按上课记录汇总，缴费课时按缴费记录汇总，全部为本机数据。",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 4.dp)
+            )
+        }
+    }
+}
+
+/**
+ * 概览数字卡
+ */
+@Composable
+private fun OverviewCard(
+    label: String,
+    value: String,
+    unit: String,
+    valueColor: Color,
+    modifier: Modifier = Modifier
+) {
+    Card(
+        modifier = modifier,
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surface
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+    ) {
+        Column(modifier = Modifier.padding(14.dp)) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(
+                text = value,
+                style = MaterialTheme.typography.headlineSmall,
+                color = valueColor,
+                modifier = Modifier.padding(top = 6.dp)
+            )
+            Text(
+                text = unit,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 2.dp)
+            )
+        }
+    }
+}
+
+/**
+ * 分组卡片：标题 + 白色圆角卡
+ */
+@Composable
+private fun StatSection(
+    title: String,
+    content: @Composable () -> Unit
+) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 4.dp, bottom = 6.dp)
+        )
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.surface
+            ),
+            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+        ) {
+            Column { content() }
+        }
+    }
+}
+
+/**
+ * 图例圆点
+ */
+@Composable
+private fun LegendDot(color: Color, text: String) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            modifier = Modifier
+                .width(8.dp)
+                .height(8.dp)
+                .clip(CircleShape)
+                .background(color)
+        )
+        Spacer(modifier = Modifier.width(6.dp))
+        Text(
+            text = text,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+/**
+ * 近 6 个月的柱子：每个月两根柱（上课 / 缴费），高度按最大值等比缩放
+ */
+@Composable
+private fun MonthTrendChart(
+    trend: List<MonthBar>,
+    lessonColor: Color,
+    payColor: Color
+) {
+    val maxValue = maxOf(
+        trend.maxOfOrNull { maxOf(it.lessonHours, it.payHours) } ?: 0f,
+        1f
+    )
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceEvenly,
+        verticalAlignment = Alignment.Bottom
+    ) {
+        trend.forEach { bar ->
+            Column(
+                modifier = Modifier.weight(1f),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Row(
+                    modifier = Modifier.height(CHART_HEIGHT),
+                    verticalAlignment = Alignment.Bottom,
+                    horizontalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
+                    TrendBar(fraction = bar.lessonHours / maxValue, color = lessonColor)
+                    TrendBar(fraction = bar.payHours / maxValue, color = payColor)
+                }
+                Text(
+                    text = bar.label,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(top = 6.dp)
+                )
+            }
+        }
+    }
+}
+
+/**
+ * 单根柱子，值为 0 时不画，但保留占位宽度保证两根柱不错位
+ */
+@Composable
+private fun TrendBar(fraction: Float, color: Color) {
+    val height = (CHART_HEIGHT * fraction.coerceIn(0f, 1f))
+    Box(
+        modifier = Modifier
+            .width(9.dp)
+            .height(if (fraction > 0f) height.coerceAtLeast(3.dp) else 0.dp)
+            .clip(RoundedCornerShape(topStart = 3.dp, topEnd = 3.dp))
+            .background(color)
+    )
+}
+
+/**
+ * 排行榜单行：名次 + 姓名 + 课时 + 比例条
+ */
+@Composable
+private fun RankRow(
+    index: Int,
+    item: RankItem,
+    maxHours: Float,
+    color: Color
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 10.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = "${index + 1}",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.width(18.dp)
+            )
+            Text(
+                text = item.name,
+                style = MaterialTheme.typography.bodyLarge,
+                modifier = Modifier.weight(1f)
+            )
+            Text(
+                text = "${formatLessonNumber(item.hours)} 课时",
+                style = MaterialTheme.typography.bodyMedium
+            )
+            Text(
+                text = " · ${item.times} 次",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        Spacer(modifier = Modifier.height(6.dp))
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 18.dp)
+                .height(5.dp)
+                .clip(RoundedCornerShape(3.dp))
+                .background(color.copy(alpha = 0.16f))
+        ) {
+            val fraction = if (maxHours > 0f) (item.hours / maxHours).coerceIn(0f, 1f) else 0f
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(fraction)
+                    .height(5.dp)
+                    .clip(RoundedCornerShape(3.dp))
+                    .background(color)
+            )
+        }
+    }
+}
+
+/**
+ * 空状态提示
+ */
+@Composable
+private fun EmptyHint(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant
+    )
+}
+
+/** 柱子区域高度 */
+private val CHART_HEIGHT = 96.dp

@@ -50,8 +50,9 @@ import com.ark.lessonrecord.ui.screens.teacher.AddTeacherScreen
 import com.ark.lessonrecord.ui.screens.teacher.TeacherManageScreen
 import com.ark.lessonrecord.ui.screens.payment.AddPaymentRecordScreen
 import com.ark.lessonrecord.ui.screens.payment.PaymentRecordScreen
-import com.ark.lessonrecord.ui.screens.settings.PlaceholderScreen
+import com.ark.lessonrecord.ui.screens.export.ExportScreen
 import com.ark.lessonrecord.ui.screens.settings.SettingsScreen
+import com.ark.lessonrecord.ui.screens.statistics.StatisticsScreen
 import com.ark.lessonrecord.ui.screens.student.StudentDetailScreen
 import com.ark.lessonrecord.ui.theme.HomeAccent
 import com.ark.lessonrecord.ui.theme.LessonRecordTheme
@@ -165,18 +166,18 @@ class MainActivity : ComponentActivity() {
                         )
                     }
 
-                    // 节点10：统计数据（占位）
+                    // 节点10：统计数据
                     composable(Route.Statistics.route) {
-                        PlaceholderScreen(
-                            title = "统计数据",
-                            onBack = { rootNavController.popBackStack() }
-                        )
+                        SettingsTheme {
+                            StatisticsScreen(
+                                onBack = { rootNavController.popBackStack() }
+                            )
+                        }
                     }
 
-                    // 节点11：导出数据（占位）
+                    // 节点11：导出数据
                     composable(Route.Export.route) {
-                        PlaceholderScreen(
-                            title = "导出数据",
+                        ExportScreen(
                             onBack = { rootNavController.popBackStack() }
                         )
                     }
