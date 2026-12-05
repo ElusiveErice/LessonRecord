@@ -3,6 +3,7 @@ package com.ark.lessonrecord
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
@@ -53,6 +54,8 @@ import com.ark.lessonrecord.ui.screens.teacher.TeacherTrashScreen
 import com.ark.lessonrecord.ui.screens.payment.PaymentFormScreen
 import com.ark.lessonrecord.ui.screens.payment.PaymentRecordScreen
 import com.ark.lessonrecord.ui.screens.export.ExportScreen
+import com.ark.lessonrecord.ui.screens.backup.BackupScreen
+import com.ark.lessonrecord.ui.screens.reminder.ReminderScreen
 import com.ark.lessonrecord.ui.screens.settings.SettingsScreen
 import com.ark.lessonrecord.ui.screens.statistics.StatisticsScreen
 import com.ark.lessonrecord.ui.theme.HomeAccent
@@ -63,13 +66,22 @@ import com.ark.lessonrecord.ui.theme.SettingsAccent
 import com.ark.lessonrecord.ui.theme.SettingsTheme
 import com.ark.lessonrecord.ui.theme.barBackgroundColor
 import com.ark.lessonrecord.ui.theme.barContentColor
+import com.ark.lessonrecord.utils.AppPrefs
+import androidx.compose.runtime.collectAsState
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
             val rootNavController = rememberNavController()
-            LessonRecordTheme {
+            // 深色模式由设置页控制，跟随系统或强制深色
+            val container = rememberAppContainer()
+            val darkMode by container.darkMode.collectAsState()
+            val darkTheme = when (darkMode) {
+                AppPrefs.DARK_MODE_DARK -> true
+                else -> isSystemInDarkTheme()
+            }
+            LessonRecordTheme(darkTheme = darkTheme) {
                 // 外层根导航：一级页面带底部导航，二级页面全屏
                 NavHost(
                     navController = rootNavController,
@@ -287,6 +299,27 @@ class MainActivity : ComponentActivity() {
                             onBack = { rootNavController.popBackStack() }
                         )
                     }
+
+                    // 节点12：提醒事项
+                    composable(Route.Reminder.route) {
+                        SettingsTheme {
+                            ReminderScreen(
+                                onBack = { rootNavController.popBackStack() },
+                                onOpenStudent = { studentId ->
+                                    rootNavController.navigate(Route.studentDetail(studentId))
+                                }
+                            )
+                        }
+                    }
+
+                    // 节点13：备份与恢复
+                    composable(Route.Backup.route) {
+                        SettingsTheme {
+                            BackupScreen(
+                                onBack = { rootNavController.popBackStack() }
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -436,6 +469,12 @@ fun MainScaffold(rootNavController: NavHostController) {
                         },
                         onExport = {
                             rootNavController.navigate(Route.Export.route)
+                        },
+                        onReminder = {
+                            rootNavController.navigate(Route.Reminder.route)
+                        },
+                        onBackup = {
+                            rootNavController.navigate(Route.Backup.route)
                         }
                     )
                 }

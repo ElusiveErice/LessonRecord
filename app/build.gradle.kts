@@ -46,6 +46,14 @@ android {
     }
 }
 
+// Room 导出数据库结构基线到 app/schemas，方便以后写迁移和 diff 校验
+kapt {
+    arguments {
+        arg("room.schemaLocation", "$projectDir/schemas")
+        arg("room.incremental", "true")
+    }
+}
+
 dependencies {
     // Compose BOM 统一版本
     val composeBom = platform("androidx.compose:compose-bom:2026.01.00")

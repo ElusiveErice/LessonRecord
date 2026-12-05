@@ -33,6 +33,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.ark.lessonrecord.db.LessonRecord
@@ -42,6 +43,7 @@ import com.ark.lessonrecord.ui.components.AppTopBar
 import com.ark.lessonrecord.ui.components.CommonDropdownSelect
 import com.ark.lessonrecord.ui.components.SubjectSelect
 import com.ark.lessonrecord.ui.components.SubjectSelectMode
+import com.ark.lessonrecord.utils.AppPrefs
 import com.ark.lessonrecord.utils.formatLessonNumber
 import com.ark.lessonrecord.utils.formatMonthDay
 import com.ark.lessonrecord.utils.localDayStartToUtcDayMillis
@@ -62,6 +64,7 @@ fun LessonRecordFormScreen(
     viewModel: LessonRecordViewModel = getLessonRecordVm()
 ) {
     val isEdit = lessonId != null
+    val context = LocalContext.current
     val studentList by viewModel.activeStudentsFlow.collectAsState(initial = emptyList())
     val teacherList by viewModel.activeTeachersFlow.collectAsState(initial = emptyList())
 
@@ -69,11 +72,17 @@ fun LessonRecordFormScreen(
     var origin by remember { mutableStateOf<LessonRecord?>(null) }
     var loaded by remember { mutableStateOf(!isEdit) }
 
-    // 表单状态：新增给默认值，编辑在记录读回来后覆盖
+    // 表单状态：新增给默认值（取设置页里的默认课时/默认科目），编辑在记录读回来后覆盖
     var selectedStudentId by remember { mutableLongStateOf(-1L) }
     var selectedTeacherId by remember { mutableLongStateOf(-1L) }
-    var selectedSubject by remember { mutableStateOf<String?>(null) }
-    var lessonCountText by remember { mutableStateOf("1") }
+    var selectedSubject by remember {
+        mutableStateOf(if (isEdit) null else AppPrefs.defaultSubject(context))
+    }
+    var lessonCountText by remember {
+        mutableStateOf(
+            if (isEdit) "" else formatLessonNumber(AppPrefs.defaultLessonCount(context))
+        )
+    }
     var lessonDateTs by remember { mutableLongStateOf(todayLocalDayStart()) }
 
     LaunchedEffect(lessonId) {

@@ -41,6 +41,7 @@ import com.ark.lessonrecord.ui.components.AppTopBar
 import com.ark.lessonrecord.ui.components.FilterBar
 import com.ark.lessonrecord.ui.components.RangeFilterSheet
 import com.ark.lessonrecord.utils.formatLessonNumber
+import com.ark.lessonrecord.utils.formatAmount
 import com.ark.lessonrecord.utils.formatMonthDay
 
 /**
@@ -208,9 +209,9 @@ fun PaymentRecordItem(
                     style = MaterialTheme.typography.headlineSmall
                 )
                 Text(
-                    text = "预缴课时：${formatLessonNumber(item.payment.payLessonCount)} ｜ 备注：${
-                        item.payment.remark ?: "无"
-                    }",
+                    text = "预缴课时：${formatLessonNumber(item.payment.payLessonCount)} ｜ 金额：${
+                        item.payment.amount?.let { "¥${formatAmount(it)}" } ?: "未填写"
+                    } ｜ 备注：${item.payment.remark ?: "无"}",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 4.dp)

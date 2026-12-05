@@ -11,7 +11,8 @@ class LessonRepository(
     private val studentDao: StudentDao,
     private val teacherDao: TeacherDao,
     private val lessonRecordDao: LessonRecordDao,
-    private val paymentRecordDao: PaymentRecordDao
+    private val paymentRecordDao: PaymentRecordDao,
+    private val maintenanceDao: MaintenanceDao
 ) {
     // ====================== 学生 ======================
     /**
@@ -191,6 +192,16 @@ class LessonRepository(
      * 获取学生累计缴费课时
      */
     fun getSumPayLesson(sid: Long): Flow<Float?> = paymentRecordDao.sumPayLessonByStudent(sid)
+
+    // ====================== 数据清理 ======================
+    /** 清空全部上课记录 */
+    suspend fun clearLessons() = maintenanceDao.clearLessons()
+
+    /** 清空全部缴费记录 */
+    suspend fun clearPayments() = maintenanceDao.clearPayments()
+
+    /** 清空全部数据（记录 + 学生 + 教师） */
+    suspend fun clearAllData() = maintenanceDao.clearAll()
 
     // ====================== 课时统计组合：缴费、消耗、剩余 ======================
     /**

@@ -42,6 +42,7 @@ import com.ark.lessonrecord.ui.components.RangeFilterSheet
 import com.ark.lessonrecord.ui.theme.HomeAccent
 import com.ark.lessonrecord.ui.theme.PaymentAccent
 import com.ark.lessonrecord.ui.theme.isDarkScheme
+import com.ark.lessonrecord.utils.formatAmount
 import com.ark.lessonrecord.utils.formatLessonNumber
 import kotlin.math.roundToInt
 
@@ -121,6 +122,7 @@ fun StatisticsScreen(
                         value = formatLessonNumber(state.lessonHours),
                         unit = "课时 ｜ ${state.lessonTimes} 次",
                         valueColor = lessonColor,
+                        footnote = if (state.hasPrev) ratioText(state.lessonRatio) else null,
                         modifier = Modifier.weight(1f)
                     )
                     OverviewCard(
@@ -128,6 +130,7 @@ fun StatisticsScreen(
                         value = formatLessonNumber(state.payHours),
                         unit = "课时 ｜ ${state.payTimes} 笔",
                         valueColor = payColor,
+                        footnote = if (state.hasPrev) ratioText(state.payRatio) else null,
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -150,6 +153,65 @@ fun StatisticsScreen(
                         valueColor = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.weight(1f)
                     )
+                }
+                // 收入单独占一行：金额位数不定，两栏会挤
+                val missingAmount = state.payTimes - state.incomeTimes
+                OverviewCard(
+                    label = "本期收入",
+                    value = "¥${formatAmount(state.income)}",
+                    unit = if (missingAmount > 0) {
+                        "共 ${state.incomeTimes} 笔，$missingAmount 笔旧记录未填金额"
+                    } else {
+                        "共 ${state.incomeTimes} 笔"
+                    },
+                    valueColor = payColor,
+                    footnote = if (state.hasPrev) ratioText(state.incomeRatio) else null,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+
+            // ====================== 收入对比课时消耗 ======================
+            StatSection(title = "收入与课时消耗（估算） · ${state.filter.periodLabel()}") {
+                val avgPrice = state.avgPricePerLesson
+                if (avgPrice == null) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        EmptyHint(text = "本期没有填写金额的缴费，无法折算课时消耗")
+                    }
+                } else {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        AmountRow(
+                            label = "本期收入",
+                            value = "¥${formatAmount(state.income)}",
+                            valueColor = payColor
+                        )
+                        AmountRow(
+                            label = "课时消耗折算",
+                            value = "¥${formatAmount(state.consumedAmount)}",
+                            valueColor = lessonColor
+                        )
+                        HorizontalDivider(
+                            thickness = 0.5.dp,
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
+                        )
+                        AmountRow(
+                            label = "差额（收入 - 消耗）",
+                            value = (if (state.netAmount > 0) "+" else "") + "¥${formatAmount(state.netAmount)}",
+                            valueColor = if (state.netAmount < 0) {
+                                MaterialTheme.colorScheme.error
+                            } else {
+                                MaterialTheme.colorScheme.onSurface
+                            }
+                        )
+                        Text(
+                            text = "按本期平均单价 ¥${formatAmount(avgPrice)}/课时 折算，" +
+                                    "口径：本期上课 ${formatLessonNumber(state.lessonHours)} 课时",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
             }
 
@@ -271,7 +333,7 @@ fun StatisticsScreen(
                             Icon(
                                 imageVector = Icons.Filled.Warning,
                                 contentDescription = null,
-                                tint = if (item.remain <= 0f) {
+                                tint = if (item.remain < 0f) {
                                     MaterialTheme.colorScheme.error
                                 } else {
                                     MaterialTheme.colorScheme.tertiary
@@ -285,13 +347,13 @@ fun StatisticsScreen(
                                 modifier = Modifier.weight(1f)
                             )
                             Text(
-                                text = if (item.remain <= 0f) {
+                                text = if (item.remain < 0f) {
                                     "已欠 ${formatLessonNumber(-item.remain)} 课时"
                                 } else {
                                     "剩 ${formatLessonNumber(item.remain)} 课时"
                                 },
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = if (item.remain <= 0f) {
+                                color = if (item.remain < 0f) {
                                     MaterialTheme.colorScheme.error
                                 } else {
                                     MaterialTheme.colorScheme.onSurfaceVariant
@@ -299,6 +361,50 @@ fun StatisticsScreen(
                             )
                         }
                     }
+                }
+            }
+
+            // ====================== 欠费名单 ======================
+            if (state.arrears.isNotEmpty()) {
+                StatSection(title = "欠费名单 · 剩余课时为负") {
+                    state.arrears.forEachIndexed { index, item ->
+                        if (index > 0) {
+                            HorizontalDivider(
+                                modifier = Modifier.padding(start = 16.dp),
+                                thickness = 0.5.dp,
+                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
+                            )
+                        }
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "${index + 1}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.width(18.dp)
+                            )
+                            Text(
+                                text = item.name,
+                                style = MaterialTheme.typography.bodyLarge,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Text(
+                                text = "已欠 ${formatLessonNumber(-item.remain)} 课时",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.error
+                            )
+                        }
+                    }
+                    Text(
+                        text = "口径：缴费课时 - 上课课时 为负数的在读学生，按欠课时从多到少排列（不受上方筛选影响）。",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
+                    )
                 }
             }
 
@@ -321,7 +427,8 @@ private fun OverviewCard(
     value: String,
     unit: String,
     valueColor: Color,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    footnote: String? = null
 ) {
     Card(
         modifier = modifier,
@@ -348,7 +455,55 @@ private fun OverviewCard(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 2.dp)
             )
+            if (footnote != null) {
+                Text(
+                    text = footnote,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 4.dp)
+                )
+            }
         }
+    }
+}
+
+/**
+ * 金额对比里的一行：左标签右金额
+ */
+@Composable
+private fun AmountRow(
+    label: String,
+    value: String,
+    valueColor: Color
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f)
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.bodyLarge,
+            color = valueColor
+        )
+    }
+}
+
+/**
+ * 环比文案：上期为 0 时返回 null（显示「—」不如不显示）
+ */
+private fun ratioText(ratio: Float?): String {
+    if (ratio == null) return "较上期 —"
+    val percent = (kotlin.math.abs(ratio) * 100).roundToInt()
+    return when {
+        percent == 0 -> "较上期 持平"
+        ratio > 0f -> "较上期 ↑ $percent%"
+        else -> "较上期 ↓ $percent%"
     }
 }
 

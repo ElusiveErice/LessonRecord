@@ -38,6 +38,8 @@ import androidx.compose.ui.unit.dp
 import com.ark.lessonrecord.db.PaymentRecord
 import com.ark.lessonrecord.ui.components.AppTopBar
 import com.ark.lessonrecord.ui.components.CommonDropdownSelect
+import com.ark.lessonrecord.utils.filterDecimalInput
+import com.ark.lessonrecord.utils.formatAmountInput
 import com.ark.lessonrecord.utils.formatLessonNumber
 import com.ark.lessonrecord.utils.formatMonthDay
 import com.ark.lessonrecord.utils.localDayStartToUtcDayMillis
@@ -61,6 +63,7 @@ fun PaymentFormScreen(
 
     var selectedStudentId by remember { mutableLongStateOf(-1L) }
     var lessonCountText by remember { mutableStateOf("") }
+    var amountText by remember { mutableStateOf("") }
     var remark by remember { mutableStateOf("") }
     var payDateTs by remember { mutableLongStateOf(todayLocalDayStart()) }
 
@@ -68,6 +71,7 @@ fun PaymentFormScreen(
 
     var errorStudent by remember { mutableStateOf(false) }
     var errorLessonCount by remember { mutableStateOf(false) }
+    var errorAmount by remember { mutableStateOf(false) }
 
     // 编辑模式：原始记录 + 是否已读完
     var origin by remember { mutableStateOf<PaymentRecord?>(null) }
@@ -83,6 +87,8 @@ fun PaymentFormScreen(
                 origin = record
                 selectedStudentId = record.studentId
                 lessonCountText = formatLessonNumber(record.payLessonCount)
+                // 金额是 Double?，整数时去掉多余的 .0 尾巴
+                amountText = record.amount?.let { formatAmountInput(it) }.orEmpty()
                 remark = record.remark.orEmpty()
                 payDateTs = record.payDate
             }
@@ -224,6 +230,23 @@ fun PaymentFormScreen(
                     )
 
                     OutlinedTextField(
+                        value = amountText,
+                        onValueChange = { input ->
+                            // 金额同样只留数字和一个小数点，最多两位小数
+                            amountText = filterDecimalInput(input, maxDecimals = 2)
+                            errorAmount = false
+                        },
+                        label = { Text("实收金额(元)*") },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        isError = errorAmount,
+                        supportingText = if (errorAmount) {
+                            { Text("请输入大于 0 的金额") }
+                        } else null,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+                    )
+
+                    OutlinedTextField(
                         value = remark,
                         onValueChange = { remark = it },
                         label = { Text("备注(选填)") },
@@ -236,13 +259,16 @@ fun PaymentFormScreen(
                     Button(
                         onClick = {
                             val count = lessonCountText.toFloatOrNull()
+                            val amount = amountText.toDoubleOrNull()
                             val errStu = selectedStudentId <= 0L
                             val errCount = count == null || count <= 0f
+                            val errAmount = amount == null || amount <= 0.0
 
                             errorStudent = errStu
                             errorLessonCount = errCount
+                            errorAmount = errAmount
 
-                            if (!errStu && !errCount) {
+                            if (!errStu && !errCount && !errAmount) {
                                 val current = origin
                                 if (current != null) {
                                     // 编辑：保留 id，只改表单字段
@@ -251,6 +277,7 @@ fun PaymentFormScreen(
                                             studentId = selectedStudentId,
                                             payLessonCount = count!!,
                                             payDate = payDateTs,
+                                            amount = amount,
                                             remark = remark.trim().ifBlank { null }
                                         )
                                     ) { onBack() }
@@ -260,6 +287,7 @@ fun PaymentFormScreen(
                                             studentId = selectedStudentId,
                                             payLessonCount = count!!,
                                             payDate = payDateTs,
+                                            amount = amount,
                                             remark = remark.trim().ifBlank { null }
                                         )
                                     ) { onBack() }

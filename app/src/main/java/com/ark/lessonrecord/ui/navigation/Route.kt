@@ -23,6 +23,8 @@ sealed class Route(val route: String) {
     object TeacherEdit : Route("teacher_edit/{teacherId}")
     object Statistics : Route("statistics_page")
     object Export : Route("export_page")
+    object Backup : Route("backup_page")
+    object Reminder : Route("reminder_page")
 
     companion object {
         // 构造跳转完整路由字符串

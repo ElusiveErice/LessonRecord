@@ -20,19 +20,62 @@ fun formatLessonNumber(num: Float): String {
 }
 
 /**
- * 将时间戳毫秒格式化为 yyyy-MM‑dd，例：2026-12‑04
+ * 将时间戳毫秒格式化为 yyyy-MM-dd，例：2026-12-04
  */
 fun formatYearMonthDay(ts: Long): String {
-    val sdf = SimpleDateFormat("yyyy-MM‑dd", Locale.CHINA)
+    val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.CHINA)
     return sdf.format(Date(ts))
 }
 
 /**
- * 将时间戳毫秒格式化为 MM‑dd，例：12‑04
+ * 将时间戳毫秒格式化为 MM-dd，例：12-04
  */
 fun formatMonthDay(timestampMs: Long): String {
-    val sdf = SimpleDateFormat("MM‑dd", Locale.CHINA)
+    val sdf = SimpleDateFormat("MM-dd", Locale.CHINA)
     return sdf.format(timestampMs)
+}
+
+/**
+ * 格式化金额：保留两位小数但去掉无意义的 0，例：1200.0 → "1200"，88.50 → "88.5"
+ */
+fun formatAmount(amount: Double): String {
+    val rounded = Math.round(amount * 100) / 100.0
+    return if (rounded == Math.floor(rounded)) {
+        rounded.toLong().toString()
+    } else {
+        rounded.toString()
+    }
+}
+
+/**
+ * 金额入库前回显到输入框：整数不带 ".0"，其余原样
+ */
+fun formatAmountInput(amount: Double): String = formatAmount(amount)
+
+/**
+ * 金额/课时类输入框过滤：只留数字和一个小数点，并限制小数位数
+ * @param input 用户原始输入
+ * @param maxDecimals 允许的小数位，课时传 1 位也够用，金额传 2 位
+ */
+fun filterDecimalInput(input: String, maxDecimals: Int): String {
+    val sb = StringBuilder()
+    var dotIndex = -1
+    for (c in input) {
+        when {
+            c.isDigit() -> {
+                if (dotIndex >= 0 && sb.length - dotIndex - 1 >= maxDecimals) continue
+                sb.append(c)
+            }
+
+            c == '.' && dotIndex < 0 -> {
+                if (maxDecimals <= 0) continue
+                if (sb.isEmpty()) sb.append('0')
+                sb.append('.')
+                dotIndex = sb.length - 1
+            }
+        }
+    }
+    return sb.toString()
 }
 
 /**

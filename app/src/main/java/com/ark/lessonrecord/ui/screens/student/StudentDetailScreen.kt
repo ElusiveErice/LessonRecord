@@ -49,6 +49,7 @@ import com.ark.lessonrecord.ui.components.summaryText
 import com.ark.lessonrecord.ui.screens.lesson.LessonRecordWithNames
 import com.ark.lessonrecord.ui.theme.StudentTheme
 import com.ark.lessonrecord.utils.formatLessonNumber
+import com.ark.lessonrecord.utils.formatAmount
 import com.ark.lessonrecord.utils.formatMonthDay
 
 /**
@@ -314,7 +315,9 @@ fun PaymentFlowItem(
                     style = MaterialTheme.typography.titleSmall
                 )
                 Text(
-                    text = "备注：${payment.remark ?: "无"}",
+                    text = "备注：${payment.remark ?: "无"}｜金额：${
+                        payment.amount?.let { "¥${formatAmount(it)}" } ?: "未填写"
+                    }",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 2.dp)

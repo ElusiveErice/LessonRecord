@@ -13,6 +13,7 @@ import com.ark.lessonrecord.db.Teacher
 import com.ark.lessonrecord.repository.LessonRepository
 import com.ark.lessonrecord.ui.components.FilterPeriod
 import com.ark.lessonrecord.ui.components.RangeFilter
+import com.ark.lessonrecord.ui.components.dayEndInclusive
 import com.ark.lessonrecord.rememberAppContainer
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -69,19 +70,49 @@ data class StatisticsUiState(
     val lessonTimes: Int = 0,
     val payHours: Float = 0f,
     val payTimes: Int = 0,
+    // 期间内缴费金额合计；有金额的笔数单独记，方便提示「其中 N 笔未填金额」
+    val income: Double = 0.0,
+    val incomeTimes: Int = 0,
     val studentCount: Int = 0,
     val teacherCount: Int = 0,
     val trend: List<MonthBar> = emptyList(),
     val subjectDistribution: List<SubjectItem> = emptyList(),
     val studentRanking: List<RankItem> = emptyList(),
     val teacherRanking: List<RankItem> = emptyList(),
-    val lowBalance: List<LowBalanceItem> = emptyList()
+    val lowBalance: List<LowBalanceItem> = emptyList(),
+    // 上一周期的三项指标，用于算环比
+    val prevLessonHours: Float = 0f,
+    val prevPayHours: Float = 0f,
+    val prevIncome: Double = 0.0,
+    // 按本期平均单价折算的课时消耗金额，用于和收入对比
+    val avgPricePerLesson: Double? = null,
+    val consumedAmount: Double = 0.0,
+    // 剩余课时为负（已欠课时）的学生
+    val arrears: List<LowBalanceItem> = emptyList()
 ) {
     /** 净变化：缴费课时 - 上课课时 */
     val netHours: Float get() = payHours - lessonHours
 
     /** 当前条件里有没有任何记录 */
     val hasData: Boolean get() = lessonTimes > 0 || payTimes > 0
+
+    /** 上期有没有可比数据，没有就不显示环比 */
+    val hasPrev: Boolean get() = prevLessonHours > 0f || prevPayHours > 0f || prevIncome > 0.0
+
+    /** 上课课时环比，null 表示上期为 0 无法比较 */
+    val lessonRatio: Float?
+        get() = if (prevLessonHours > 0f) (lessonHours - prevLessonHours) / prevLessonHours else null
+
+    /** 缴费课时环比 */
+    val payRatio: Float?
+        get() = if (prevPayHours > 0f) (payHours - prevPayHours) / prevPayHours else null
+
+    /** 收入环比 */
+    val incomeRatio: Float?
+        get() = if (prevIncome > 0.0) ((income - prevIncome) / prevIncome).toFloat() else null
+
+    /** 收入减消耗折算，估算的净收入 */
+    val netAmount: Double get() = income - consumedAmount
 }
 
 /**
@@ -165,12 +196,36 @@ class StatisticsViewModel(
         val studentMap = raw.students.associateBy { it.id }
         val teacherMap = raw.teachers.associateBy { it.id }
 
+        // 上一周期的同口径数据，用来算环比
+        val prev = previousRange(filter)
+        val prevLessons = if (prev == null) emptyList() else raw.lessons.filter { record ->
+            record.lessonDate >= prev.first && record.lessonDate < prev.second &&
+                    (filter.studentId == null || record.studentId == filter.studentId) &&
+                    (filter.teacherId == null || record.teacherId == filter.teacherId)
+        }
+        val prevPayments = if (prev == null) emptyList() else raw.payments.filter { payment ->
+            payment.payDate >= prev.first && payment.payDate < prev.second &&
+                    (filter.studentId == null || payment.studentId == filter.studentId)
+        }
+
+        // 平均单价：本期填了金额的缴费里，总金额 / 总课时
+        val pricedPayments = payments.filter { it.amount != null }
+        val pricedLessons = pricedPayments.sumOf { it.payLessonCount.toDouble() }
+        val avgPrice = if (pricedLessons > 0.0) {
+            pricedPayments.sumOf { it.amount ?: 0.0 } / pricedLessons
+        } else {
+            null
+        }
+        val lessonHours = lessons.sumOf { it.lessonCount.toDouble() }.toFloat()
+
         return StatisticsUiState(
             filter = filter,
-            lessonHours = lessons.sumOf { it.lessonCount.toDouble() }.toFloat(),
+            lessonHours = lessonHours,
             lessonTimes = lessons.size,
             payHours = payments.sumOf { it.payLessonCount.toDouble() }.toFloat(),
             payTimes = payments.size,
+            income = payments.sumOf { it.amount ?: 0.0 },
+            incomeTimes = payments.count { it.amount != null },
             studentCount = lessons.map { it.studentId }.distinct().size,
             teacherCount = lessons.map { it.teacherId }.distinct().size,
             trend = buildTrend(raw, filter),
@@ -185,8 +240,45 @@ class StatisticsViewModel(
                 nameOf = { teacherMap[it]?.name ?: "已删除教师" },
                 idOf = { it.teacherId }
             ),
-            lowBalance = buildLowBalance(raw)
+            lowBalance = buildLowBalance(raw),
+            prevLessonHours = prevLessons.sumOf { it.lessonCount.toDouble() }.toFloat(),
+            prevPayHours = prevPayments.sumOf { it.payLessonCount.toDouble() }.toFloat(),
+            prevIncome = prevPayments.sumOf { it.amount ?: 0.0 },
+            avgPricePerLesson = avgPrice,
+            consumedAmount = avgPrice?.let { it * lessonHours } ?: 0.0,
+            arrears = buildArrears(raw)
         )
+    }
+
+    /**
+     * 上一个等长周期的 [起始, 结束)，没有可比的上期时返回 null
+     * 「全部」没有上期；自定义按当前区间长度往前推一段
+     */
+    private fun previousRange(filter: RangeFilter): Pair<Long, Long>? {
+        val zone = ZoneId.systemDefault()
+        return when (filter.period) {
+            FilterPeriod.ALL -> null
+
+            FilterPeriod.CUSTOM -> {
+                val start = filter.customStart ?: return null
+                val endExclusive = filter.customEnd
+                    ?.let { dayEndInclusive(it) + 1 }
+                    ?: (start + DEFAULT_CUSTOM_LENGTH)
+                val length = endExclusive - start
+                if (length <= 0L) null else (start - length) to start
+            }
+
+            else -> {
+                val firstOfRange = LocalDate.now().withDayOfMonth(1)
+                    .minusMonths((filter.period.months - 1).toLong())
+                val prevStart = firstOfRange
+                    .minusMonths(filter.period.months.toLong())
+                    .atStartOfDay(zone).toInstant().toEpochMilli()
+                val currentStart = firstOfRange
+                    .atStartOfDay(zone).toInstant().toEpochMilli()
+                prevStart to currentStart
+            }
+        }
     }
 
     /**
@@ -274,12 +366,32 @@ class StatisticsViewModel(
             .sortedBy { it.remain }
     }
 
+    /**
+     * 欠课时名单：在读学生里剩余课时为负的，欠得多的排前面
+     * 同样是当前状态，不跟筛选走
+     */
+    private fun buildArrears(raw: RawData): List<LowBalanceItem> {
+        val remainMap = raw.stats.associateBy { it.studentId }
+        return raw.students
+            .filter { !it.isDeleted }
+            .map { LowBalanceItem(it.name, remainMap[it.id]?.remainLesson ?: 0f) }
+            .filter { it.remain < 0f }
+            .sortedBy { it.remain }
+            .take(ARREARS_LIMIT)
+    }
+
     private companion object {
         /** 科目为空时的兜底名称 */
         const val SUBJECT_UNKNOWN = "未填写科目"
 
         /** 科目分布最多展示的条数 */
         const val SUBJECT_LIMIT = 8
+
+        /** 欠课时名单最多展示的条数 */
+        const val ARREARS_LIMIT = 10
+
+        /** 自定义区间没填结束日期时，按 30 天估算上期长度 */
+        const val DEFAULT_CUSTOM_LENGTH = 30L * 24 * 60 * 60 * 1000
     }
 }
 

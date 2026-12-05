@@ -40,7 +40,7 @@ enum class ExportDataSet(val label: String, val desc: String, val sheetName: Str
     STUDENT("学生数据", "姓名、性别、学校、联系方式、剩余课时", "学生"),
     TEACHER("教师数据", "姓名、性别、授课科目、联系方式、累计课时", "教师"),
     LESSON("上课记录", "日期、学生、教师、科目、课时", "上课记录"),
-    PAYMENT("缴费记录", "日期、学生、预缴课时、备注", "缴费记录")
+    PAYMENT("缴费记录", "日期、学生、预缴课时、金额、备注", "缴费记录")
 }
 
 /**
@@ -260,16 +260,18 @@ class ExportViewModel(
             val payments = repository.allPayments.first().filter { it.matches(filter) }
             sheets += XlsxSheet(
                 name = ExportDataSet.PAYMENT.sheetName,
-                headers = listOf("缴费日期", "学生", "预缴课时", "备注"),
+                headers = listOf("缴费日期", "学生", "预缴课时", "金额(元)", "备注"),
                 rows = payments.sortedBy { it.payDate }.map { payment ->
                     listOf(
                         XlsxCell.Text(formatDate(payment.payDate)),
                         XlsxCell.Text(students[payment.studentId]?.name ?: "已删除学生"),
                         XlsxCell.Number(payment.payLessonCount.toDouble()),
+                        // 没填金额的留空格，方便在 Excel 里直接求和
+                        payment.amount?.let { XlsxCell.Number(it) } ?: XlsxCell.Text(""),
                         XlsxCell.Text(payment.remark.orEmpty())
                     )
                 },
-                columnWidths = listOf(14, 14, 12, 28)
+                columnWidths = listOf(14, 14, 12, 12, 28)
             )
         }
 
