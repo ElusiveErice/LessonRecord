@@ -61,8 +61,7 @@ fun StudentItem(
                 IconButton(onClick = onDeleteClick) {
                     Icon(
                         Icons.Filled.Delete,
-                        contentDescription = "删除",
-                        tint = Color(0xFFC0392B)
+                        contentDescription = "删除"
                     )
                 }
             }

@@ -15,10 +15,10 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -30,6 +30,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -37,11 +38,12 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.ark.lessonrecord.db.AppDatabase
 import com.ark.lessonrecord.db.PaymentRecord
 import com.ark.lessonrecord.repository.LessonRepository
+import com.ark.lessonrecord.ui.components.AppTopBar
 import com.ark.lessonrecord.utils.formatLessonNumber
 import com.ark.lessonrecord.utils.formatMonthDay
 
 /**
- * 缴费记录列表页
+ * 缴费记录列表页（一级页面，带顶栏，新增入口在顶栏右侧）
  * @param navigateToAddPayment 跳转新增缴费记录
  */
 @Composable
@@ -54,83 +56,91 @@ fun PaymentRecordScreen(
     var showDeleteConfirm by remember { mutableStateOf(false) }
     var pendingDeletePayment: PaymentRecord? by remember { mutableStateOf(null) }
 
-    Box(modifier = Modifier.fillMaxSize()) {
-        Column(modifier = Modifier.fillMaxSize()) {
-            // 顶部本月汇总，固定在列表之上
-            PaymentMonthSummaryCard(summary = monthSummary)
-
-            if (listUiState.isEmpty()) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(text = "暂无缴费记录\n点击右下角按钮新增")
-                }
-            } else {
-                LazyColumn(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f),
-                    // 底部留出FAB的高度，避免最后一条被挡住
-                    contentPadding = PaddingValues(top = 4.dp, bottom = 96.dp)
-                ) {
-                    items(
-                        count = listUiState.size,
-                        key = { index -> listUiState[index].payment.id }
-                    ) { index ->
-                        val item = listUiState[index]
-                        PaymentRecordItem(
-                            item = item,
-                            onDelete = {
-                                pendingDeletePayment = item.payment
-                                showDeleteConfirm = true
-                            }
-                        )
-                    }
-                }
-            }
-        }
-
-        FloatingActionButton(
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .padding(24.dp),
-            onClick = { navigateToAddPayment() },
-            // 收款页的主动作按钮用主色实心，浅色容器在白底上不够醒目
-            containerColor = MaterialTheme.colorScheme.primary,
-            contentColor = MaterialTheme.colorScheme.onPrimary
-        ) {
-            Icon(Icons.Filled.Add, contentDescription = "新增缴费记录")
-        }
-
-        if (showDeleteConfirm && pendingDeletePayment != null) {
-            AlertDialog(
-                onDismissRequest = {
-                    showDeleteConfirm = false
-                    pendingDeletePayment = null
-                },
-                title = { Text("确认删除") },
-                text = { Text("删掉这条缴费记录后，该学生的剩余课时会相应增加，确定要删除吗？") },
-                confirmButton = {
-                    TextButton(onClick = {
-                        pendingDeletePayment?.let { viewModel.deletePayment(it) }
-                        showDeleteConfirm = false
-                        pendingDeletePayment = null
-                    }) {
-                        Text("删除", color = MaterialTheme.colorScheme.error)
-                    }
-                },
-                dismissButton = {
-                    TextButton(onClick = {
-                        showDeleteConfirm = false
-                        pendingDeletePayment = null
-                    }) {
-                        Text("取消")
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        topBar = {
+            AppTopBar(
+                title = "缴费记录",
+                actions = {
+                    IconButton(onClick = navigateToAddPayment) {
+                        Icon(Icons.Filled.Add, contentDescription = "新增缴费记录")
                     }
                 }
             )
+        }
+    ) { innerPadding ->
+        Box(
+            modifier = Modifier
+                .padding(innerPadding)
+                .fillMaxSize()
+        ) {
+            Column(modifier = Modifier.fillMaxSize()) {
+                // 顶部本月汇总，固定在列表之上
+                PaymentMonthSummaryCard(summary = monthSummary)
+
+                if (listUiState.isEmpty()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "暂无缴费记录\n点击右上角按钮新增",
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                } else {
+                    LazyColumn(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
+                        contentPadding = PaddingValues(top = 4.dp, bottom = 16.dp)
+                    ) {
+                        items(
+                            count = listUiState.size,
+                            key = { index -> listUiState[index].payment.id }
+                        ) { index ->
+                            val item = listUiState[index]
+                            PaymentRecordItem(
+                                item = item,
+                                onDelete = {
+                                    pendingDeletePayment = item.payment
+                                    showDeleteConfirm = true
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+
+            if (showDeleteConfirm && pendingDeletePayment != null) {
+                AlertDialog(
+                    onDismissRequest = {
+                        showDeleteConfirm = false
+                        pendingDeletePayment = null
+                    },
+                    title = { Text("确认删除") },
+                    text = { Text("删掉这条缴费记录后，该学生的剩余课时会相应增加，确定要删除吗？") },
+                    confirmButton = {
+                        TextButton(onClick = {
+                            pendingDeletePayment?.let { viewModel.deletePayment(it) }
+                            showDeleteConfirm = false
+                            pendingDeletePayment = null
+                        }) {
+                            Text("删除", color = MaterialTheme.colorScheme.error)
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = {
+                            showDeleteConfirm = false
+                            pendingDeletePayment = null
+                        }) {
+                            Text("取消")
+                        }
+                    }
+                )
+            }
         }
     }
 }
@@ -190,6 +200,10 @@ fun PaymentRecordItem(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 12.dp, vertical = 4.dp),
+        // 卡片用本页主题色（墨绿），和上课记录页的灰蓝卡片区分开
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.primaryContainer
+        ),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
         Row(
