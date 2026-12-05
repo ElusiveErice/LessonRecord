@@ -13,6 +13,8 @@ sealed class Route(val route: String) {
     object StudentDetail : Route("student_detail/{studentId}")
     object StudentManage : Route("student_manage")
     object TeacherManage : Route("teacher_manage")
+    object StudentAdd : Route("student_add")
+    object TeacherAdd : Route("teacher_add")
     object Statistics : Route("statistics_page")
     object Export : Route("export_page")
 

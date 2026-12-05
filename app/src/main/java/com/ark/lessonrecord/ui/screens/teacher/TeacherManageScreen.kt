@@ -1,9 +1,8 @@
-package com.ark.lessonrecord.ui.screens.manage
+package com.ark.lessonrecord.ui.screens.teacher
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
@@ -25,37 +24,36 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.ark.lessonrecord.db.Student
+import com.ark.lessonrecord.db.Teacher
 import com.ark.lessonrecord.ui.components.AppTopBar
-import com.ark.lessonrecord.ui.theme.StudentTheme
+import com.ark.lessonrecord.ui.theme.TeacherTheme
 
 /**
- * 学生管理页（二级页面）：从设置页进入，带返回和新增
+ * 教师管理页（二级页面）：从设置页进入，带返回和新增
  * @param onBack 返回
- * @param onStudentClick 点击学生卡片进入详情
+ * @param onAddTeacher 点击右上角新增，跳转新增教师页
  */
 @Composable
-fun StudentManageScreen(
+fun TeacherManageScreen(
     onBack: () -> Unit,
-    onStudentClick: (Long) -> Unit,
-    vm: ManageViewModel = getManageVm()
+    onAddTeacher: () -> Unit,
+    vm: TeacherViewModel = getTeacherVm()
 ) {
-    val studentList by vm.uiStudentList.collectAsState()
+    val teacherList by vm.uiTeacherList.collectAsState()
 
-    var showAddStudentDialog by remember { mutableStateOf(false) }
-    var showDeleteStudentDialog by remember { mutableStateOf(false) }
-    var deletingStudent: Student? by remember { mutableStateOf(null) }
+    var showDeleteTeacherDialog by remember { mutableStateOf(false) }
+    var deletingTeacher: Teacher? by remember { mutableStateOf(null) }
 
-    StudentTheme {
+    TeacherTheme {
         Scaffold(
             containerColor = MaterialTheme.colorScheme.background,
             topBar = {
                 AppTopBar(
-                    title = "学生管理",
+                    title = "教师管理",
                     onBack = onBack,
                     actions = {
-                        IconButton(onClick = { showAddStudentDialog = true }) {
-                            Icon(Icons.Filled.Add, contentDescription = "新增学生")
+                        IconButton(onClick = onAddTeacher) {
+                            Icon(Icons.Filled.Add, contentDescription = "新增教师")
                         }
                     }
                 )
@@ -66,13 +64,13 @@ fun StudentManageScreen(
                     .padding(innerPadding)
                     .fillMaxSize()
             ) {
-                if (studentList.isEmpty()) {
+                if (teacherList.isEmpty()) {
                     Box(
                         modifier = Modifier.fillMaxSize(),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "暂无学生，点击右上角新增",
+                            text = "暂无教师，点击右上角新增",
                             textAlign = TextAlign.Center
                         )
                     }
@@ -82,17 +80,17 @@ fun StudentManageScreen(
                         contentPadding = PaddingValues(vertical = 8.dp)
                     ) {
                         items(
-                            count = studentList.size,
-                            key = { index -> studentList[index].student.id }
+                            count = teacherList.size,
+                            key = { index -> teacherList[index].teacher.id }
                         ) { index ->
-                            val item = studentList[index]
-                            StudentItem(
-                                student = item.student,
-                                remainLessonCount = item.remainLessonCount,
-                                onClick = { onStudentClick(item.student.id) },
+                            val item = teacherList[index]
+                            TeacherItem(
+                                teacher = item.teacher,
+                                totalLessonCount = item.totalLessonCount,
+                                onClick = {},
                                 onDeleteClick = {
-                                    deletingStudent = item.student
-                                    showDeleteStudentDialog = true
+                                    deletingTeacher = item.teacher
+                                    showDeleteTeacherDialog = true
                                 }
                             )
                         }
@@ -101,39 +99,21 @@ fun StudentManageScreen(
             }
         }
 
-        if (showAddStudentDialog) {
-            AddStudentDialog(
-                onDismiss = { showAddStudentDialog = false },
-                onConfirm = { name, gender, school, contact ->
-                    vm.addStudent(
-                        Student(
-                            name = name,
-                            gender = gender,
-                            school = school,
-                            contact = contact,
-                            isDeleted = false
-                        )
-                    )
-                    showAddStudentDialog = false
-                }
-            )
-        }
-
-        if (showDeleteStudentDialog && deletingStudent != null) {
+        if (showDeleteTeacherDialog && deletingTeacher != null) {
             AlertDialog(
-                onDismissRequest = { showDeleteStudentDialog = false },
+                onDismissRequest = { showDeleteTeacherDialog = false },
                 title = { Text("确认删除") },
-                text = { Text("确定要软删除学生【${deletingStudent!!.name}】吗？") },
+                text = { Text("确定要软删除教师【${deletingTeacher!!.name}】吗？") },
                 confirmButton = {
                     TextButton(onClick = {
-                        vm.softDeleteStudent(deletingStudent!!.id)
-                        showDeleteStudentDialog = false
+                        vm.softDeleteTeacher(deletingTeacher!!.id)
+                        showDeleteTeacherDialog = false
                     }) {
                         Text("删除", color = MaterialTheme.colorScheme.error)
                     }
                 },
                 dismissButton = {
-                    TextButton(onClick = { showDeleteStudentDialog = false }) {
+                    TextButton(onClick = { showDeleteTeacherDialog = false }) {
                         Text("取消")
                     }
                 }

@@ -43,8 +43,11 @@ import com.ark.lessonrecord.ui.navigation.Route
 import com.ark.lessonrecord.ui.screens.lesson.AddLessonRecordScreen
 import com.ark.lessonrecord.ui.screens.lesson.EditLessonRecordScreen
 import com.ark.lessonrecord.ui.screens.lesson.LessonRecordListScreen
-import com.ark.lessonrecord.ui.screens.manage.StudentManageScreen
-import com.ark.lessonrecord.ui.screens.manage.TeacherManageScreen
+import com.ark.lessonrecord.ui.screens.student.AddStudentScreen
+import com.ark.lessonrecord.ui.screens.student.StudentDetailScreen
+import com.ark.lessonrecord.ui.screens.student.StudentManageScreen
+import com.ark.lessonrecord.ui.screens.teacher.AddTeacherScreen
+import com.ark.lessonrecord.ui.screens.teacher.TeacherManageScreen
 import com.ark.lessonrecord.ui.screens.payment.AddPaymentRecordScreen
 import com.ark.lessonrecord.ui.screens.payment.PaymentRecordScreen
 import com.ark.lessonrecord.ui.screens.settings.PlaceholderScreen
@@ -131,18 +134,38 @@ class MainActivity : ComponentActivity() {
                             onBack = { rootNavController.popBackStack() },
                             onStudentClick = { studentId ->
                                 rootNavController.navigate(Route.studentDetail(studentId))
+                            },
+                            onAddStudent = {
+                                rootNavController.navigate(Route.StudentAdd.route)
                             }
                         )
                     }
 
-                    // 节点7：教师管理
-                    composable(Route.TeacherManage.route) {
-                        TeacherManageScreen(
+                    // 节点7：新增学生
+                    composable(Route.StudentAdd.route) {
+                        AddStudentScreen(
                             onBack = { rootNavController.popBackStack() }
                         )
                     }
 
-                    // 节点8：统计数据（占位）
+                    // 节点8：教师管理
+                    composable(Route.TeacherManage.route) {
+                        TeacherManageScreen(
+                            onBack = { rootNavController.popBackStack() },
+                            onAddTeacher = {
+                                rootNavController.navigate(Route.TeacherAdd.route)
+                            }
+                        )
+                    }
+
+                    // 节点9：新增教师
+                    composable(Route.TeacherAdd.route) {
+                        AddTeacherScreen(
+                            onBack = { rootNavController.popBackStack() }
+                        )
+                    }
+
+                    // 节点10：统计数据（占位）
                     composable(Route.Statistics.route) {
                         PlaceholderScreen(
                             title = "统计数据",
@@ -150,7 +173,7 @@ class MainActivity : ComponentActivity() {
                         )
                     }
 
-                    // 节点9：导出数据（占位）
+                    // 节点11：导出数据（占位）
                     composable(Route.Export.route) {
                         PlaceholderScreen(
                             title = "导出数据",

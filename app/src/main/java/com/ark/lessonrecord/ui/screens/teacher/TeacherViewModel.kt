@@ -1,0 +1,86 @@
+package com.ark.lessonrecord.ui.screens.teacher
+
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.ark.lessonrecord.db.AppDatabase
+import com.ark.lessonrecord.db.Teacher
+import com.ark.lessonrecord.repository.LessonRepository
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+/**
+ * 教师列表项：教师信息 + 累计上课课时
+ * @param teacher 教师实体
+ * @param totalLessonCount 该教师累计上课课时
+ */
+data class TeacherListItem(
+    val teacher: Teacher,
+    val totalLessonCount: Float
+)
+
+/**
+ * 教师模块自己的ViewModel，只负责教师相关的数据与操作
+ */
+class TeacherViewModel(private val repo: LessonRepository) : ViewModel() {
+
+    // 正常教师列表 + 累计上课课时
+    val uiTeacherList = combine(
+        repo.allActiveTeachers,
+        repo.teacherLessonStats
+    ) { teachers, stats ->
+        val statMap = stats.associate { it.teacherId to it.totalLesson }
+        teachers.map { teacher ->
+            TeacherListItem(
+                teacher = teacher,
+                totalLessonCount = statMap[teacher.id] ?: 0f
+            )
+        }
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5000),
+        initialValue = emptyList()
+    )
+
+    fun addTeacher(teacher: Teacher) {
+        viewModelScope.launch { repo.addTeacher(teacher) }
+    }
+
+    fun updateTeacher(teacher: Teacher) {
+        viewModelScope.launch { repo.updateTeacher(teacher) }
+    }
+
+    fun softDeleteTeacher(id: Long) {
+        viewModelScope.launch { repo.softDeleteTeacher(id) }
+    }
+
+    fun restoreTeacher(id: Long) {
+        viewModelScope.launch { repo.restoreTeacher(id) }
+    }
+}
+
+/**
+ * 构造教师模块的ViewModel
+ */
+@Composable
+fun getTeacherVm(): TeacherViewModel {
+    val appContext = LocalContext.current.applicationContext
+    val db = AppDatabase.getInstance(appContext)
+    val repo = LessonRepository(
+        studentDao = db.studentDao(),
+        teacherDao = db.teacherDao(),
+        lessonRecordDao = db.lessonRecordDao(),
+        paymentRecordDao = db.paymentRecordDao()
+    )
+    return viewModel(factory = object : ViewModelProvider.Factory {
+        @Suppress("UNCHECKED_CAST")
+        override fun <T : ViewModel> create(modelClass: Class<T>): T {
+            return TeacherViewModel(repo) as T
+        }
+    })
+}

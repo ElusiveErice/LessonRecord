@@ -1,4 +1,4 @@
-package com.ark.lessonrecord.ui.screens.manage
+package com.ark.lessonrecord.ui.screens.student
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -17,25 +17,35 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
-import com.ark.lessonrecord.db.Teacher
+import com.ark.lessonrecord.db.Student
 import com.ark.lessonrecord.utils.formatLessonNumber
 
+/**
+ * 学生卡片：姓名、剩余课时（负数标红）、学校、联系方式
+ */
 @Composable
-fun TeacherItem(
-    teacher: Teacher,
-    totalLessonCount: Float,
+fun StudentItem(
+    student: Student,
+    remainLessonCount: Float,
     onClick: () -> Unit,
     onDeleteClick: () -> Unit
 ) {
+    // 剩余课时为负说明已经超课时，用红色提示
+    val remainColor = if (remainLessonCount < 0f) Color(0xFFC0392B) else Color.Black
+
     Card(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 12.dp, vertical = 4.dp)
             .clickable(onClick = onClick),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.tertiaryContainer
+            containerColor = MaterialTheme.colorScheme.secondaryContainer
         ),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
@@ -45,7 +55,7 @@ fun TeacherItem(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(
-                    text = teacher.name,
+                    text = student.name,
                     style = MaterialTheme.typography.headlineSmall,
                     color = Color.Black,
                     maxLines = 1,
@@ -54,15 +64,18 @@ fun TeacherItem(
                 IconButton(onClick = onDeleteClick) {
                     Icon(
                         Icons.Filled.Delete,
-                        contentDescription = "删除",
-                        tint = Color(0xFFC0392B)
+                        contentDescription = "删除"
                     )
                 }
             }
             Text(
-                text = "性别：${teacher.gender}｜总课时：${formatLessonNumber(totalLessonCount)}｜授课科目：${teacher.subject}｜联系方式：${
-                    teacher.contact ?: "未填写"
-                }",
+                text = buildAnnotatedString {
+                    append("性别：${student.gender}｜剩余课时：")
+                    withStyle(SpanStyle(color = remainColor, fontWeight = FontWeight.Medium)) {
+                        append(formatLessonNumber(remainLessonCount))
+                    }
+                    append("｜学校：${student.school ?: "未填写"}｜联系方式：${student.contact ?: "未填写"}")
+                },
                 style = MaterialTheme.typography.bodySmall,
                 color = Color.Black,
                 maxLines = 1,
