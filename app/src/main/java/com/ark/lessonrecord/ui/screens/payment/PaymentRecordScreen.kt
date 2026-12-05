@@ -97,7 +97,10 @@ fun PaymentRecordScreen(
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .padding(24.dp),
-            onClick = { navigateToAddPayment() }
+            onClick = { navigateToAddPayment() },
+            // 收款页的主动作按钮用主色实心，浅色容器在白底上不够醒目
+            containerColor = MaterialTheme.colorScheme.primary,
+            contentColor = MaterialTheme.colorScheme.onPrimary
         ) {
             Icon(Icons.Filled.Add, contentDescription = "新增缴费记录")
         }

@@ -37,6 +37,7 @@ import com.ark.lessonrecord.ui.screens.manage.ManageScreen
 import com.ark.lessonrecord.ui.screens.payment.AddPaymentRecordScreen
 import com.ark.lessonrecord.ui.screens.payment.PaymentRecordScreen
 import com.ark.lessonrecord.ui.theme.LessonRecordTheme
+import com.ark.lessonrecord.ui.theme.PaymentTheme
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -89,11 +90,13 @@ class MainActivity : ComponentActivity() {
                     composable(
                         route = Route.PaymentRecordAdd.route,
                     ) {
-                        AddPaymentRecordScreen(
-                            onBack = {
-                                rootNavController.popBackStack()
-                            }
-                        )
+                        PaymentTheme {
+                            AddPaymentRecordScreen(
+                                onBack = {
+                                    rootNavController.popBackStack()
+                                }
+                            )
+                        }
                     }
                 }
             }
@@ -176,11 +179,14 @@ fun MainScaffold(rootNavController: NavHostController) {
                 )
             }
             composable(Route.PaymentRecordList.route) {
-                PaymentRecordScreen(
-                    navigateToAddPayment = {
-                        rootNavController.navigate(Route.PaymentRecordAdd.route)
-                    }
-                )
+                // 缴费页套一层收款风格局部主题，不影响主页与管理页
+                PaymentTheme {
+                    PaymentRecordScreen(
+                        navigateToAddPayment = {
+                            rootNavController.navigate(Route.PaymentRecordAdd.route)
+                        }
+                    )
+                }
             }
             composable(Route.Manage.route) {
                 ManageScreen(tabNavController)

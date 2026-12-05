@@ -13,27 +13,39 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 
-// ========== 全局配色 ==========
+// ========== 全局配色：低饱和灰蓝，安静不刺眼，用于主页与底部导航 ==========
 private val LightColorScheme = lightColorScheme(
-    primary = Color(0xFF00668A),
+    primary = Color(0xFF4E6A79),
     onPrimary = Color(0xFFFFFFFF),
-    secondary = Color(0xFF4D626E),
-    tertiary = Color(0xFF799FA9),
-    background = Color(0xFFF8FAFC),
+    primaryContainer = Color(0xFFDCE8EF),
+    onPrimaryContainer = Color(0xFF1B2E38),
+    secondary = Color(0xFF6E8089),
+    onSecondary = Color(0xFFFFFFFF),
+    secondaryContainer = Color(0xFFEDF1F4),
+    onSecondaryContainer = Color(0xFF2A3439),
+    tertiary = Color(0xFF8C9AA3),
+    background = Color(0xFFF7F8FA),
     surface = Color(0xFFFFFFFF),
-    primaryContainer = Color(0xFF76A8F3),
-    onPrimaryContainer = Color(0xFF000000),
+    surfaceVariant = Color(0xFFEEF1F4),
+    onSurfaceVariant = Color(0xFF5C6B73),
+    outline = Color(0xFFBCC6CC),
 )
 
 private val DarkColorScheme = darkColorScheme(
-    primary = Color(0xFF72D1FF),
-    onPrimary = Color(0xFF000000),
-    secondary = Color(0xFFB2C9D7),
-    tertiary = Color(0xFFC0C4DD),
-    background = Color(0xFF101417),
-    surface = Color(0xFF181C20),
-    primaryContainer = Color(0xFF76A8F3),
-    onPrimaryContainer = Color(0xFF000000),
+    primary = Color(0xFFA8C3D2),
+    onPrimary = Color(0xFF13242C),
+    primaryContainer = Color(0xFF2B4049),
+    onPrimaryContainer = Color(0xFFD7E7EF),
+    secondary = Color(0xFFB3C4CC),
+    onSecondary = Color(0xFF1B272D),
+    secondaryContainer = Color(0xFF2A3439),
+    onSecondaryContainer = Color(0xFFDDE6EA),
+    tertiary = Color(0xFFB8C6CE),
+    background = Color(0xFF111518),
+    surface = Color(0xFF181D20),
+    surfaceVariant = Color(0xFF262E33),
+    onSurfaceVariant = Color(0xFFB0BEC5),
+    outline = Color(0xFF4A575E),
 )
 
 // ========== 学生局部主题：只替换 secondaryContainer 为浅蓝色 ==========
@@ -72,6 +84,63 @@ private fun createTeacherDarkScheme(base: ColorScheme): ColorScheme {
  * 外层可能被显式指定了 darkTheme，也可能走了系统取色
  */
 private fun ColorScheme.isDarkScheme(): Boolean = background.luminance() < 0.5f
+
+// ========== 缴费页局部主题：深绿 + 浅金，账本/收款的感觉 ==========
+private fun createPaymentLightScheme(base: ColorScheme): ColorScheme {
+    return base.copy(
+        primary = Color(0xFF1F7A5A),
+        onPrimary = Color(0xFFFFFFFF),
+        primaryContainer = Color(0xFFE4F3EA),
+        onPrimaryContainer = Color(0xFF0B3A2A),
+        secondary = Color(0xFF8A6E3C),
+        onSecondary = Color(0xFFFFFFFF),
+        secondaryContainer = Color(0xFFFBF3DF),
+        onSecondaryContainer = Color(0xFF4A3A16),
+        tertiary = Color(0xFFB08A3E),
+        surfaceVariant = Color(0xFFF1F5F2),
+        onSurfaceVariant = Color(0xFF56655C),
+        outline = Color(0xFFC2CEC6)
+    )
+}
+
+private fun createPaymentDarkScheme(base: ColorScheme): ColorScheme {
+    return base.copy(
+        primary = Color(0xFF7ED9B0),
+        onPrimary = Color(0xFF003828),
+        primaryContainer = Color(0xFF13543E),
+        onPrimaryContainer = Color(0xFFC9F0DC),
+        secondary = Color(0xFFD8BE85),
+        onSecondary = Color(0xFF3A2C08),
+        secondaryContainer = Color(0xFF3A342A),
+        onSecondaryContainer = Color(0xFFF0E4CB),
+        tertiary = Color(0xFFD8BE85),
+        surfaceVariant = Color(0xFF232B26),
+        onSurfaceVariant = Color(0xFFB6C4BC),
+        outline = Color(0xFF4C5850)
+    )
+}
+
+/**
+ * 缴费页主题：只在该页面内生效，不影响主页和管理页
+ */
+@Composable
+fun PaymentTheme(
+    content: @Composable () -> Unit
+) {
+    val globalScheme = MaterialTheme.colorScheme
+    val localScheme = if (globalScheme.isDarkScheme()) {
+        createPaymentDarkScheme(globalScheme)
+    } else {
+        createPaymentLightScheme(globalScheme)
+    }
+
+    MaterialTheme(
+        colorScheme = localScheme,
+        typography = MaterialTheme.typography,
+        shapes = MaterialTheme.shapes,
+        content = content
+    )
+}
 
 @Composable
 fun StudentTheme(

@@ -1,6 +1,8 @@
 package com.ark.lessonrecord.ui.screens.lesson
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -8,19 +10,18 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material3.Button
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExposedDropdownMenuBox
-import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
@@ -40,7 +41,11 @@ import com.ark.lessonrecord.db.Teacher
 import com.ark.lessonrecord.ui.components.CommonDropdownSelect
 import com.ark.lessonrecord.ui.components.SubjectSelect
 import com.ark.lessonrecord.ui.components.SubjectSelectMode
+import com.ark.lessonrecord.utils.formatLessonNumber
 import com.ark.lessonrecord.utils.formatMonthDay
+import com.ark.lessonrecord.utils.localDayStartToUtcDayMillis
+import com.ark.lessonrecord.utils.todayLocalDayStart
+import com.ark.lessonrecord.utils.utcDayMillisToLocalDayStart
 import kotlinx.coroutines.flow.collectLatest
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -71,7 +76,7 @@ fun EditLessonRecordScreen(
     var selectedStudentId by remember { mutableLongStateOf(record.studentId) }
     var selectedTeacherId by remember { mutableLongStateOf(record.teacherId) }
     var selectedSubject by remember { mutableStateOf(record.subject) }
-    var lessonCountText by remember { mutableStateOf(record.lessonCount.toString()) }
+    var lessonCountText by remember { mutableStateOf(formatLessonNumber(record.lessonCount)) }
     var lessonDateTs by remember { mutableLongStateOf(record.lessonDate) }
 
     Scaffold(
@@ -80,7 +85,10 @@ fun EditLessonRecordScreen(
                 title = { Text("编辑上课记录") },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.Default.ArrowBack, contentDescription = "返回")
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = "返回"
+                        )
                     }
                 }
             )
@@ -140,7 +148,7 @@ fun AddLessonRecordScreen(
     var selectedTeacherId by remember { mutableLongStateOf(-1L) }
     var selectedSubject by remember { mutableStateOf("") }
     var lessonCountText by remember { mutableStateOf("1") }
-    var lessonDateTs by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    var lessonDateTs by remember { mutableLongStateOf(todayLocalDayStart()) }
 
     Scaffold(
         topBar = {
@@ -148,7 +156,10 @@ fun AddLessonRecordScreen(
                 title = { Text("新增上课记录") },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.Default.ArrowBack, contentDescription = "返回")
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = "返回"
+                        )
                     }
                 }
             )
@@ -243,18 +254,17 @@ fun LessonRecordForm(
     val selectedStudent = studentList.firstOrNull { it.id == selectedStudentId }
     val selectedTeacher = teacherList.firstOrNull { it.id == selectedTeacherId }
 
-    val datePickerState = rememberDatePickerState(
-        initialSelectedDateMillis = lessonDateTs,
-        selectableDates = object : SelectableDates {}
-    )
-
     if (showDatePicker) {
+        val datePickerState = rememberDatePickerState(
+            // DatePicker 按 UTC 算日期，本地零点要先换算成 UTC 零点
+            initialSelectedDateMillis = localDayStartToUtcDayMillis(lessonDateTs)
+        )
         DatePickerDialog(
             onDismissRequest = { showDatePicker = false },
             confirmButton = {
-                Button(onClick = {
+                TextButton(onClick = {
                     datePickerState.selectedDateMillis?.let {
-                        onDateSelect(it)
+                        onDateSelect(utcDayMillisToLocalDayStart(it))
                     }
                     showDatePicker = false
                 }) {
@@ -262,12 +272,12 @@ fun LessonRecordForm(
                 }
             },
             dismissButton = {
-                Button(onClick = { showDatePicker = false }) {
+                TextButton(onClick = { showDatePicker = false }) {
                     Text("取消")
                 }
             }
         ) {
-            DatePicker(state = datePickerState, showModeToggle = false, title = {})
+            DatePicker(state = datePickerState, showModeToggle = false)
         }
     }
 
@@ -277,20 +287,25 @@ fun LessonRecordForm(
             .verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        ExposedDropdownMenuBox(
-            expanded = false,
-            onExpandedChange = { showDatePicker = true },
-            modifier = Modifier.fillMaxWidth()
-        ) {
+        // 上课日期：只读输入框 + 透明覆盖层接管点击，与新增缴费页保持一致
+        Box(modifier = Modifier.fillMaxWidth()) {
             OutlinedTextField(
                 value = formatMonthDay(lessonDateTs),
                 onValueChange = {},
                 readOnly = true,
                 label = { Text("上课日期") },
+                modifier = Modifier.fillMaxWidth(),
+                trailingIcon = {
+                    Icon(
+                        imageVector = Icons.Filled.DateRange,
+                        contentDescription = "选择日期"
+                    )
+                }
+            )
+            Box(
                 modifier = Modifier
-                    .menuAnchor()
-                    .fillMaxWidth(),
-                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = false) }
+                    .matchParentSize()
+                    .clickable { showDatePicker = true }
             )
         }
 
