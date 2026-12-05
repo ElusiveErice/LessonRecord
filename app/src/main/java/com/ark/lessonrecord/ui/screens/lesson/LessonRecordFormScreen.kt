@@ -4,25 +4,24 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material3.Button
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -32,12 +31,14 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.ark.lessonrecord.db.LessonRecord
 import com.ark.lessonrecord.db.Student
 import com.ark.lessonrecord.db.Teacher
+import com.ark.lessonrecord.ui.components.AppTopBar
 import com.ark.lessonrecord.ui.components.CommonDropdownSelect
 import com.ark.lessonrecord.ui.components.SubjectSelect
 import com.ark.lessonrecord.ui.components.SubjectSelectMode
@@ -46,125 +47,87 @@ import com.ark.lessonrecord.utils.formatMonthDay
 import com.ark.lessonrecord.utils.localDayStartToUtcDayMillis
 import com.ark.lessonrecord.utils.todayLocalDayStart
 import com.ark.lessonrecord.utils.utcDayMillisToLocalDayStart
-import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.first
 
-@OptIn(ExperimentalMaterial3Api::class)
+/**
+ * 上课记录表单页：新增与编辑共用
+ * 传 lessonId 为编辑（先读库里这条记录回显），不传为新增
+ * @param lessonId 要编辑的上课记录 id，null 表示新增
+ * @param onBack 返回上一页，保存成功后也走这个回调
+ */
 @Composable
-fun EditLessonRecordScreen(
-    lessonRecordId: Long,
+fun LessonRecordFormScreen(
     onBack: () -> Unit,
+    lessonId: Long? = null,
     viewModel: LessonRecordViewModel = getLessonRecordVm()
 ) {
-    var targetRecord: LessonRecord? by remember { mutableStateOf(null) }
+    val isEdit = lessonId != null
     val studentList by viewModel.activeStudentsFlow.collectAsState(initial = emptyList())
     val teacherList by viewModel.activeTeachersFlow.collectAsState(initial = emptyList())
 
-    // 根据id加载数据
-    LaunchedEffect(lessonRecordId) {
-        viewModel.getLessonById(lessonRecordId).collectLatest {
-            targetRecord = it
-        }
-    }
-    // 等待数据加载
-    val record = targetRecord
-    if (record == null) {
-        // 加载中
-        return
-    }
+    // 编辑模式先读一次这条记录；新增模式不用等
+    var origin by remember { mutableStateOf<LessonRecord?>(null) }
+    var loaded by remember { mutableStateOf(!isEdit) }
 
-    // 表单状态，回显原始数据
-    var selectedStudentId by remember { mutableLongStateOf(record.studentId) }
-    var selectedTeacherId by remember { mutableLongStateOf(record.teacherId) }
-    var selectedSubject by remember { mutableStateOf(record.subject) }
-    var lessonCountText by remember { mutableStateOf(formatLessonNumber(record.lessonCount)) }
-    var lessonDateTs by remember { mutableLongStateOf(record.lessonDate) }
-
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("编辑上课记录") },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "返回"
-                        )
-                    }
-                }
-            )
-        }
-    ) { innerPadding ->
-        LessonRecordForm(
-            studentList = studentList,
-            teacherList = teacherList,
-            selectedStudentId = selectedStudentId,
-            selectedTeacherId = selectedTeacherId,
-            selectedSubject = selectedSubject,
-            lessonCountText = lessonCountText,
-            lessonDateTs = lessonDateTs,
-            onStudentSelected = {
-                selectedStudentId = it.id
-            },
-            onTeacherSelected = {
-                selectedTeacherId = it.id
-            },
-            onSubjectSelected = {
-                selectedSubject = it
-            },
-            onLessonCountChange = {
-                lessonCountText = it
-            },
-            onDateSelect = {
-                lessonDateTs = it
-            },
-            onSubmit = { selectedStudentId, selectedTeacherId, subject, count, dateTs ->
-                val updated = record.copy(
-                    studentId = selectedStudentId,
-                    teacherId = selectedTeacherId,
-                    subject = subject,
-                    lessonCount = count,
-                    lessonDate = dateTs
-                )
-                viewModel.updateLesson(updated)
-                onBack()
-            },
-            modifier = Modifier
-                .padding(innerPadding)
-                .padding(16.dp),
-        )
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun AddLessonRecordScreen(
-    onBack: () -> Unit,
-    viewModel: LessonRecordViewModel = getLessonRecordVm()
-) {
-    val studentList by viewModel.activeStudentsFlow.collectAsState(initial = emptyList())
-    val teacherList by viewModel.activeTeachersFlow.collectAsState(initial = emptyList())
-
+    // 表单状态：新增给默认值，编辑在记录读回来后覆盖
     var selectedStudentId by remember { mutableLongStateOf(-1L) }
     var selectedTeacherId by remember { mutableLongStateOf(-1L) }
-    var selectedSubject by remember { mutableStateOf("") }
+    var selectedSubject by remember { mutableStateOf<String?>(null) }
     var lessonCountText by remember { mutableStateOf("1") }
     var lessonDateTs by remember { mutableLongStateOf(todayLocalDayStart()) }
 
+    LaunchedEffect(lessonId) {
+        if (lessonId != null) {
+            val record = viewModel.getLessonById(lessonId).first()
+            if (record != null) {
+                origin = record
+                selectedStudentId = record.studentId
+                selectedTeacherId = record.teacherId
+                selectedSubject = record.subject
+                lessonCountText = formatLessonNumber(record.lessonCount)
+                lessonDateTs = record.lessonDate
+            }
+            loaded = true
+        }
+    }
+
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
-            TopAppBar(
-                title = { Text("新增上课记录") },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "返回"
-                        )
-                    }
-                }
+            AppTopBar(
+                title = if (isEdit) "编辑上课记录" else "新增上课记录",
+                onBack = onBack
             )
         }
     ) { innerPadding ->
+        if (!loaded) {
+            Box(
+                modifier = Modifier
+                    .padding(innerPadding)
+                    .fillMaxSize(),
+                contentAlignment = Alignment.Center
+            ) {
+                Text("加载中…")
+            }
+            return@Scaffold
+        }
+
+        // 编辑模式下记录被删掉了，给个明确提示，别让用户对着空表单保存
+        if (isEdit && origin == null) {
+            Box(
+                modifier = Modifier
+                    .padding(innerPadding)
+                    .fillMaxSize(),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = "这条上课记录已不存在",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            return@Scaffold
+        }
+
         LessonRecordForm(
             studentList = studentList,
             teacherList = teacherList,
@@ -173,42 +136,46 @@ fun AddLessonRecordScreen(
             selectedSubject = selectedSubject,
             lessonCountText = lessonCountText,
             lessonDateTs = lessonDateTs,
-            onStudentSelected = {
-                selectedStudentId = it.id
-            },
-            onTeacherSelected = {
-                selectedTeacherId = it.id
-            },
-            onSubjectSelected = {
-                selectedSubject = it
-            },
-            onLessonCountChange = {
-                lessonCountText = it
-            },
-            onDateSelect = {
-                lessonDateTs = it
-            },
-            onSubmit = { selectedStudentId, selectedTeacherId, subject, count, dateTs ->
-                val record = LessonRecord(
-                    studentId = selectedStudentId,
-                    teacherId = selectedTeacherId,
-                    subject = subject,
-                    lessonCount = count,
-                    lessonDate = dateTs
-                )
-                viewModel.insertLesson(record)
+            onStudentSelected = { selectedStudentId = it.id },
+            onTeacherSelected = { selectedTeacherId = it.id },
+            onSubjectSelected = { selectedSubject = it },
+            onLessonCountChange = { lessonCountText = it },
+            onDateSelect = { lessonDateTs = it },
+            onSubmit = { studentId, teacherId, subject, count, dateTs ->
+                val old = origin
+                if (old != null) {
+                    // 编辑：保留 id，只改表单字段
+                    viewModel.updateLesson(
+                        old.copy(
+                            studentId = studentId,
+                            teacherId = teacherId,
+                            subject = subject,
+                            lessonCount = count,
+                            lessonDate = dateTs
+                        )
+                    )
+                } else {
+                    viewModel.insertLesson(
+                        LessonRecord(
+                            studentId = studentId,
+                            teacherId = teacherId,
+                            subject = subject,
+                            lessonCount = count,
+                            lessonDate = dateTs
+                        )
+                    )
+                }
                 onBack()
             },
             modifier = Modifier
                 .padding(innerPadding)
-                .padding(16.dp),
+                .padding(16.dp)
         )
     }
 }
 
-
 /**
- * 上课记录通用表单，新增、编辑共用
+ * 上课记录通用表单内容（表单页内部使用）
  * 校验状态放在表单内部：点击保存时计算并回写，输入变化时清除对应错误
  * @param studentList 学生列表
  * @param teacherList 教师列表
@@ -227,7 +194,7 @@ fun AddLessonRecordScreen(
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun LessonRecordForm(
+private fun LessonRecordForm(
     studentList: List<Student>,
     teacherList: List<Teacher>,
     selectedStudentId: Long,

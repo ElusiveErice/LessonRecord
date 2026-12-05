@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -56,12 +57,14 @@ import com.ark.lessonrecord.utils.formatMonthDay
  * 学生详情页：顶部课时结余 + 缴费流水 / 上课流水两个Tab
  * @param studentId 学生id
  * @param onBack 返回上一页
+ * @param onEdit 点击右上角进入编辑学生页
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun StudentDetailScreen(
     studentId: Long,
     onBack: () -> Unit,
+    onEdit: (Long) -> Unit,
     viewModel: StudentDetailViewModel = getStudentDetailVm(studentId)
 ) {
     val uiState by viewModel.uiState.collectAsState()
@@ -109,6 +112,14 @@ fun StudentDetailScreen(
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                                 contentDescription = "返回"
+                            )
+                        }
+                    },
+                    actions = {
+                        IconButton(onClick = { onEdit(studentId) }) {
+                            Icon(
+                                imageVector = Icons.Filled.Edit,
+                                contentDescription = "编辑学生"
                             )
                         }
                     }

@@ -40,13 +40,13 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.ark.lessonrecord.ui.navigation.BottomNavItem
 import com.ark.lessonrecord.ui.navigation.Route
-import com.ark.lessonrecord.ui.screens.lesson.AddLessonRecordScreen
-import com.ark.lessonrecord.ui.screens.lesson.EditLessonRecordScreen
+import com.ark.lessonrecord.ui.screens.lesson.LessonRecordFormScreen
 import com.ark.lessonrecord.ui.screens.lesson.LessonRecordListScreen
-import com.ark.lessonrecord.ui.screens.student.AddStudentScreen
 import com.ark.lessonrecord.ui.screens.student.StudentDetailScreen
+import com.ark.lessonrecord.ui.screens.student.StudentFormScreen
 import com.ark.lessonrecord.ui.screens.student.StudentManageScreen
-import com.ark.lessonrecord.ui.screens.teacher.AddTeacherScreen
+import com.ark.lessonrecord.ui.screens.teacher.TeacherDetailScreen
+import com.ark.lessonrecord.ui.screens.teacher.TeacherFormScreen
 import com.ark.lessonrecord.ui.screens.teacher.TeacherManageScreen
 import com.ark.lessonrecord.ui.screens.payment.AddPaymentRecordScreen
 import com.ark.lessonrecord.ui.screens.payment.PaymentRecordScreen
@@ -90,15 +90,15 @@ class MainActivity : ComponentActivity() {
                     ) { backStackEntry ->
                         val lessonId =
                             backStackEntry.arguments?.getLong("lessonId") ?: return@composable
-                        EditLessonRecordScreen(
-                            lessonRecordId = lessonId,
+                        LessonRecordFormScreen(
+                            lessonId = lessonId,
                             onBack = { rootNavController.popBackStack() }
                         )
                     }
 
                     // 节点3：新增上课记录
                     composable(Route.LessonRecordAdd.route) {
-                        AddLessonRecordScreen(
+                        LessonRecordFormScreen(
                             onBack = { rootNavController.popBackStack() }
                         )
                     }
@@ -125,7 +125,8 @@ class MainActivity : ComponentActivity() {
                             backStackEntry.arguments?.getLong("studentId") ?: return@composable
                         StudentDetailScreen(
                             studentId = studentId,
-                            onBack = { rootNavController.popBackStack() }
+                            onBack = { rootNavController.popBackStack() },
+                            onEdit = { id -> rootNavController.navigate(Route.studentEdit(id)) }
                         )
                     }
 
@@ -144,8 +145,25 @@ class MainActivity : ComponentActivity() {
 
                     // 节点7：新增学生
                     composable(Route.StudentAdd.route) {
-                        AddStudentScreen(
+                        StudentFormScreen(
                             onBack = { rootNavController.popBackStack() }
+                        )
+                    }
+
+                    // 节点7-2：编辑学生
+                    composable(
+                        route = Route.StudentEdit.route,
+                        arguments = listOf(
+                            navArgument("studentId") {
+                                type = NavType.LongType
+                            }
+                        )
+                    ) { backStackEntry ->
+                        val studentId =
+                            backStackEntry.arguments?.getLong("studentId") ?: return@composable
+                        StudentFormScreen(
+                            onBack = { rootNavController.popBackStack() },
+                            studentId = studentId
                         )
                     }
 
@@ -153,16 +171,54 @@ class MainActivity : ComponentActivity() {
                     composable(Route.TeacherManage.route) {
                         TeacherManageScreen(
                             onBack = { rootNavController.popBackStack() },
+                            onTeacherClick = { teacherId ->
+                                rootNavController.navigate(Route.teacherDetail(teacherId))
+                            },
                             onAddTeacher = {
                                 rootNavController.navigate(Route.TeacherAdd.route)
                             }
                         )
                     }
 
+                    // 节点8-2：教师详情
+                    composable(
+                        route = Route.TeacherDetail.route,
+                        arguments = listOf(
+                            navArgument("teacherId") {
+                                type = NavType.LongType
+                            }
+                        )
+                    ) { backStackEntry ->
+                        val teacherId =
+                            backStackEntry.arguments?.getLong("teacherId") ?: return@composable
+                        TeacherDetailScreen(
+                            teacherId = teacherId,
+                            onBack = { rootNavController.popBackStack() },
+                            onEdit = { id -> rootNavController.navigate(Route.teacherEdit(id)) }
+                        )
+                    }
+
                     // 节点9：新增教师
                     composable(Route.TeacherAdd.route) {
-                        AddTeacherScreen(
+                        TeacherFormScreen(
                             onBack = { rootNavController.popBackStack() }
+                        )
+                    }
+
+                    // 节点9-2：编辑教师
+                    composable(
+                        route = Route.TeacherEdit.route,
+                        arguments = listOf(
+                            navArgument("teacherId") {
+                                type = NavType.LongType
+                            }
+                        )
+                    ) { backStackEntry ->
+                        val teacherId =
+                            backStackEntry.arguments?.getLong("teacherId") ?: return@composable
+                        TeacherFormScreen(
+                            onBack = { rootNavController.popBackStack() },
+                            teacherId = teacherId
                         )
                     }
 

@@ -11,6 +11,7 @@ import com.ark.lessonrecord.db.Student
 import com.ark.lessonrecord.repository.LessonRepository
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -50,6 +51,11 @@ class StudentViewModel(private val repo: LessonRepository) : ViewModel() {
     fun addStudent(student: Student) {
         viewModelScope.launch { repo.addStudent(student) }
     }
+
+    /**
+     * 读取单个学生（编辑页预填用），没有则返回 null
+     */
+    suspend fun findStudent(id: Long): Student? = repo.getStudentById(id).first()
 
     fun updateStudent(student: Student) {
         viewModelScope.launch { repo.updateStudent(student) }

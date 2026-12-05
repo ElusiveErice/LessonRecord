@@ -31,11 +31,13 @@ import com.ark.lessonrecord.ui.theme.TeacherTheme
 /**
  * 教师管理页（二级页面）：从设置页进入，带返回和新增
  * @param onBack 返回
+ * @param onTeacherClick 点击教师卡片进入详情
  * @param onAddTeacher 点击右上角新增，跳转新增教师页
  */
 @Composable
 fun TeacherManageScreen(
     onBack: () -> Unit,
+    onTeacherClick: (Long) -> Unit,
     onAddTeacher: () -> Unit,
     vm: TeacherViewModel = getTeacherVm()
 ) {
@@ -87,7 +89,7 @@ fun TeacherManageScreen(
                             TeacherItem(
                                 teacher = item.teacher,
                                 totalLessonCount = item.totalLessonCount,
-                                onClick = {},
+                                onClick = { onTeacherClick(item.teacher.id) },
                                 onDeleteClick = {
                                     deletingTeacher = item.teacher
                                     showDeleteTeacherDialog = true
